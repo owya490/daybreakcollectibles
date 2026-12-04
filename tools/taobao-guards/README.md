@@ -10,7 +10,9 @@ clean transparent images. Run on demand after each new order.
 | 1. Extract orders | `extract.js` in Claude in Chrome, one page at a time | `Taobao imports/<date> taobao-guards.json` in Documents/Daybreak Collectibles |
 | 2. Keep real stock | rules below | `stock.json` (items with `file: raw/NNN.jpg`) |
 | 3. Download photos | full-size `img.alicdn.com` URL (strip the `_NNNxNNN` suffix) | `raw/NNN.jpg` |
-| 4. Cut out | `python3 cutout.py raw/NNN.jpg cut/NNN.png` | transparent PNG, rounded corners (radius 0.081 × width) |
+| 4. Remove watermark | `python3 dewatermark.py --all raw clean` | the repeating white "Cardhouse" script taken out of every photo |
+| 4b. Cut out | `python3 cutout.py clean/NNN.jpg cut/NNN.png` | transparent PNG, rounded corners (radius 0.081 × width) |
+| 4c. Corner signature | `python3 remove_signature.py cut/*.png` | black "Cardhouse" signature removed where a design has one |
 | 5. Label fix | `python3 label_fix.py cut/NNN.png cut/NNN.png` when the PSA label reads "CARDHOUSE STUDIO chs" | neutral "CARD ARTISAN ca" line |
 | 6. Identify cards | add new image numbers to `catalog_map.py` (`CARDS`) | design key, card name, set (`?` = confirm) |
 | 7. Catalogue | `python3 make_catalog.py stock.json catalog.json` | grouped designs + `web/<key>--<border>.webp` (640 px) |
@@ -44,4 +46,4 @@ Cost $18 AUD, ask $50 AUD (`--cost`, `--ask`). PSA slabs only. Main photo only.
 ## Known limits
 
 - Photos with a "CARD NOT INCLUDE" stamp across the art are kept and flagged (`STAMPED` in `make_catalog.py`).
-- A faint "Cardhouse" script watermark remains over the art; ask the partner for clean renders.
+- The white script watermark is measured, not guessed: `watermark_cardhouse.npz` holds its opacity tile and repeat lattice, built from 138 photos. If the shop changes its watermark, `dewatermark.py` reports "watermark not found"; re-measure with `python3 dewatermark.py --build raw` on 30 or more new photos.
