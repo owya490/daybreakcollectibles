@@ -134,7 +134,7 @@ function Footer() {
             </form>
           </div>
         </div>
-        <div className="legal"><span>© {new Date().getFullYear()} {biz.name} · Sydney · Est. 2026 · Prices in AUD</span><span>Pokémon is a trademark of Nintendo, Creatures and GAME FREAK. Daybreak is not affiliated with The Pokémon Company.</span></div>
+        <div className="legal"><span>© {new Date().getFullYear()} {biz.name} · Sydney · Est. 2026 · Prices in AUD</span><span style={{ maxWidth: 720 }}>Daybreak Collectibles is an independent retailer. Our Extended Art Guards are unofficial fan accessories and are not affiliated with, endorsed, sponsored, or specifically approved by Nintendo, Creatures, GAME FREAK or The Pokémon Company International, Inc. Pokémon and all associated trademarks are © 1995–{new Date().getFullYear()} Nintendo.</span></div>
       </div>
     </footer>
   );

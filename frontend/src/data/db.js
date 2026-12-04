@@ -522,3 +522,64 @@ export function flushOutbox() {
   commit({ ...s, outbox: [] }, { action: 'outbox.sync', entity: 'outbox', entityId: `${n} entries` });
   return n;
 }
+
+// ---------------------------------------------------------------------------
+// Extended Art Guard batch import (from the Taobao import skill)
+// One product per artwork design; one unit (stock line) per border finish.
+// Every unit remembers which Taobao order lines it came from, so re-importing
+// the same orders never double-counts stock.
+// ---------------------------------------------------------------------------
+export function importGuardBatch(batch, { imageBase = '/guards/' } = {}) {
+  const s = state;
+  if (!batch || !Array.isArray(batch.designs)) throw new Error('Not a Daybreak guard import file.');
+  const t = now();
+  let products = [...s.products];
+  let units = [...s.units];
+  const seenRefs = new Set(units.flatMap((u) => u.sourceRefs || []));
+  const summary = { newDesigns: 0, newFinishes: 0, addedUnits: 0, skippedLines: 0 };
+  for (const d of batch.designs) {
+    let prod = products.find((p) => p.type === 'guard' && p.guardKey === d.key);
+    if (!prod) {
+      prod = {
+        id: 'p-' + uid(), type: 'guard', guardKey: d.key, name: d.name, pokemon: d.pokemon || '', set: d.set || '', number: '',
+        language: '', design: d.card, artwork: d.set || '', colour: '', style: '', compatibility: 'PSA slabs (standard holder)',
+        description: d.description || '', images: [], compatibleGuardIds: [], featured: false, createdAt: t, draft: true, source: batch.source || 'Taobao import', notes: (d.flags || []).join('; '),
+      };
+      products = [prod, ...products];
+      summary.newDesigns++;
+    }
+    for (const v of d.variants) {
+      const refs = (v.sources || []).map((x) => `${x.orderId}:${x.line}`);
+      const fresh = (v.sources || []).filter((x) => !seenRefs.has(`${x.orderId}:${x.line}`));
+      summary.skippedLines += refs.length - fresh.length;
+      const addQty = fresh.reduce((a, x) => a + x.qty, 0);
+      if (!addQty) continue;
+      fresh.forEach((x) => seenRefs.add(`${x.orderId}:${x.line}`));
+      const img = { url: imageBase + v.image, source: 'Daybreak render from 纸牌屋 product photo', label: `${v.border} finish`, original: v.originalUrl || null };
+      const existing = units.find((u) => u.productId === prod.id && u.variant === v.border && u.status !== 'archived');
+      if (existing) {
+        units = units.map((u) => (u === existing ? { ...u, qty: u.qty + addQty, status: 'available', sourceRefs: [...(u.sourceRefs || []), ...fresh.map((x) => `${x.orderId}:${x.line}`)], updatedAt: t, labelPrintedAt: null } : u));
+      } else {
+        const sku = nextSku({ ...s, units }, 'guard');
+        units = [{
+          id: 'u-' + uid(), productId: prod.id, sku, qty: addQty, status: 'available', published: false, condition: 'New', grade: '', cert: '', certVerified: false,
+          variant: v.border, colour: v.border, style: v.gradient ? 'Gradient' : 'Solid', gradient: !!v.gradient, cost: v.cost, ask: v.ask, market: null, locationId: null, notes: v.flag || '', negotiable: false,
+          images: [img], sourceRefs: fresh.map((x) => `${x.orderId}:${x.line}`), sources: fresh, label: v.label,
+          createdAt: t, updatedAt: t, acquiredAt: fresh[0]?.orderDate ? new Date(fresh[0].orderDate).toISOString() : t, labelPrintedAt: null, reservations: [],
+        }, ...units];
+        summary.newFinishes++;
+      }
+      if (!prod.images.length) products = products.map((p) => (p.id === prod.id ? (prod = { ...p, images: [img] }) : p));
+      summary.addedUnits += addQty;
+    }
+  }
+  commit({ ...s, products, units }, { action: 'guards.import', entity: 'batch', entityId: batch.batchId || 'batch', detail: `${summary.addedUnits} units, ${summary.newDesigns} new designs, ${summary.skippedLines} lines already imported` });
+  return summary;
+}
+
+/** Quick sale from the Guards screen: one unit at asking price, paid in cash/card. */
+export function quickSell(unitId, method = 'cash') {
+  const u = unitById(state, unitId);
+  if (!u) throw new Error('Item not found');
+  return recordTransaction({ kind: 'sale', channel: 'pos', lines: [{ unitId, qty: 1, price: u.ask }], payments: [{ method, amount: u.ask }], notes: 'Quick sale (Guards)' });
+}

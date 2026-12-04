@@ -66,7 +66,17 @@ export default function Catalog({ type, mode }) {
       sold: (a, b) => new Date(b.soldAt || b.updatedAt) - new Date(a.soldAt || a.updatedAt),
       name: (a, b) => a.name.localeCompare(b.name),
     }[sort] || (() => 0);
-    return [...xs].sort(by);
+    const sorted = [...xs].sort(by);
+    // Guards: one tile per artwork design; its border finishes are chosen on the product page
+    const seen = new Map();
+    for (const l of sorted) {
+      if (l.type !== 'guard') { seen.set(l.unitId, l); continue; }
+      const cur = seen.get(l.productId);
+      const finishes = (cur?.finishes || 0) + 1;
+      if (!cur || (cur.available <= 0 && l.available > 0)) seen.set(l.productId, { ...l, finishes });
+      else cur.finishes = finishes;
+    }
+    return [...seen.values()];
   }, [base, sp]);
 
   const counts = useMemo(() => {

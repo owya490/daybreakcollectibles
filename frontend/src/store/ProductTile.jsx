@@ -7,7 +7,7 @@ import { aud, cls, CONDITIONS, LANG_SHORT } from '../lib/util.js';
 export const isNew = (l, days = 14) => Date.now() - new Date(l.createdAt).getTime() < days * 86400000;
 
 export function metaLine(l) {
-  if (l.type === 'guard') return [l.design, l.colour].filter(Boolean).join(' · ');
+  if (l.type === 'guard') return [l.artwork, l.finishes > 1 ? null : l.variant].filter(Boolean).join(' · ');
   if (l.type === 'sealed') return [l.productType, l.set].filter(Boolean).join(' · ');
   return [l.set, l.number].filter(Boolean).join(' · ');
 }
@@ -25,7 +25,7 @@ export default function ProductTile({ l }) {
   const shop = useShop();
   const sold = l.status === 'sold' || l.available <= 0;
   const wished = shop.wish.includes(l.unitId);
-  const right = l.type === 'slab' ? `PSA ${l.grade}` : l.type === 'single' ? (CONDITIONS.includes(l.condition) ? l.condition : l.condition) : sold ? '' : l.available > 1 ? `${l.available} available` : 'Last one';
+  const right = l.type === 'guard' ? (l.finishes > 1 ? `${l.finishes} finishes` : l.variant || '') : l.type === 'slab' ? `PSA ${l.grade}` : l.type === 'single' ? (CONDITIONS.includes(l.condition) ? l.condition : l.condition) : sold ? '' : l.available > 1 ? `${l.available} available` : 'Last one';
   return (
     <Link to={`/item/${l.unitId}`} className={cls('ptile', sold && 'sold')}>
       <div className="well">
@@ -42,7 +42,7 @@ export default function ProductTile({ l }) {
       </div>
       <div className="cap">
         <div className="meta truncate">{metaLine(l) || 'Daybreak'}{l.language && l.type !== 'guard' ? ` · ${LANG_SHORT[l.language] || l.language}` : ''}</div>
-        <div className="nm">{l.name}</div>
+        <div className="nm">{l.type === 'guard' && l.design ? l.design : l.name}</div>
         <div className="pr"><span className="price">{aud(l.ask)}</span>{right && <span className="cond">{right}</span>}</div>
       </div>
     </Link>
