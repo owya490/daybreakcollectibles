@@ -23,6 +23,18 @@ export const TABLES = {
 };
 export const rowId = (x) => String(x.id ?? x.day);
 
+// Public image bucket (watermarked shop images). Admins upload; anyone can view by URL.
+export const IMAGE_BUCKET = 'shop-images';
+// Images are public, so the device-only preview (VITE_SUPABASE_URL=off) still loads them from the live project.
+export const IMAGE_BASE = `${url === 'off' ? DEFAULT_URL : url}/storage/v1/object/public/${IMAGE_BUCKET}`;
+
+/** Upload one image to the public bucket (admin session required). Returns its public URL. */
+export async function uploadImage(path, file) {
+  const { error } = await supabase.storage.from(IMAGE_BUCKET).upload(path, file, { upsert: true, cacheControl: '31536000', contentType: file.type || 'image/webp' });
+  if (error) throw new Error(`${path}: ${error.message}`);
+  return `${IMAGE_BASE}/${path}`;
+}
+
 export async function fetchAll(table) {
   const out = [];
   for (let from = 0; ; from += 1000) {

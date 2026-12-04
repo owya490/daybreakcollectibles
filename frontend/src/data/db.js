@@ -11,7 +11,7 @@
 import { useSyncExternalStore, useMemo } from 'react';
 import { uid, r2, sum, startOfDay } from '../lib/util.js';
 import { SEED_LOCATIONS, SEED_PRODUCTS, SEED_UNITS, SEED_CUSTOMERS, SEED_SETTINGS, seedTransactions } from './seed.js';
-import { supabase, TABLES, rowId, fetchAll, rpc } from './remote.js';
+import { supabase, TABLES, rowId, fetchAll, rpc, IMAGE_BASE } from './remote.js';
 
 const KEY = 'daybreak-db-v1';
 const MY_ORDERS_KEY = 'daybreak-my-orders';
@@ -775,7 +775,7 @@ export function flushOutbox() {
 // Every unit remembers which Taobao order lines it came from, so re-importing
 // the same orders never double-counts stock.
 // ---------------------------------------------------------------------------
-export function importGuardBatch(batch, { imageBase = '/guards/' } = {}) {
+export function importGuardBatch(batch, { imageBase = `${IMAGE_BASE}/guards/full/`, thumbBase = `${IMAGE_BASE}/guards/thumb/` } = {}) {
   const s = state;
   if (!batch || !Array.isArray(batch.designs)) throw new Error('Not a Daybreak guard import file.');
   const t = now();
@@ -801,7 +801,7 @@ export function importGuardBatch(batch, { imageBase = '/guards/' } = {}) {
       const addQty = fresh.reduce((a, x) => a + x.qty, 0);
       if (!addQty) continue;
       fresh.forEach((x) => seenRefs.add(`${x.orderId}:${x.line}`));
-      const img = { url: imageBase + v.image, source: 'Daybreak render from 纸牌屋 product photo', label: `${v.border} finish`, original: v.originalUrl || null };
+      const img = { url: imageBase + v.image, thumb: thumbBase + v.image, source: 'Daybreak render from 纸牌屋 product photo', label: `${v.border} finish`, original: v.originalUrl || null };
       const existing = units.find((u) => u.productId === prod.id && u.variant === v.border && u.status !== 'archived');
       if (existing) {
         units = units.map((u) => (u === existing ? { ...u, qty: u.qty + addQty, status: 'available', sourceRefs: [...(u.sourceRefs || []), ...fresh.map((x) => `${x.orderId}:${x.line}`)], updatedAt: t, labelPrintedAt: null } : u));
