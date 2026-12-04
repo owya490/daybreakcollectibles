@@ -17,11 +17,9 @@ export const supabase = enabled
   ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'daybreak-auth' } })
   : null;
 
-// App collection -> table name
+// App collection -> table name (orders, transactions, customers, ledger, audit, snapshots & outbox are not stored in Supabase)
 export const TABLES = {
-  products: 'products', units: 'units', locations: 'locations', customers: 'customers', ledger: 'ledger',
-  transactions: 'transactions', orders: 'orders', audit: 'audit', priceHistory: 'price_history',
-  snapshots: 'snapshots', outbox: 'outbox',
+  products: 'products', units: 'units', locations: 'locations', priceHistory: 'price_history',
 };
 export const rowId = (x) => String(x.id ?? x.day);
 

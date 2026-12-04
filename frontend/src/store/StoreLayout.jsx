@@ -123,7 +123,7 @@ function Footer() {
         </div>
         <div className="cols">
           <div><h6>Collection</h6><Link to="/psa-slabs">PSA Slabs</Link><Link to="/singles">Singles</Link><Link to="/sealed">Sealed</Link><Link to="/extended-art-guards">Extended Art Guards</Link><Link to="/new-arrivals">New Arrivals</Link><Link to="/recently-sold">Recently Sold</Link></div>
-          <div><h6>Client care</h6><Link to="/contact">Contact</Link><Link to="/shipping-returns">Shipping & Returns</Link><Link to="/account">Orders & tracking</Link><Link to="/account">Account</Link></div>
+          <div><h6>Client care</h6><Link to="/contact">Contact</Link><Link to="/shipping-returns">Shipping & Returns</Link></div>
           <div><h6>The house</h6><Link to="/about">Our story</Link><a href={biz.instagram} target="_blank" rel="noreferrer">Instagram @{handle}</a><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/admin">Staff login</Link></div>
           <div>
             <h6>New arrivals, first</h6>
@@ -162,7 +162,6 @@ export default function StoreLayout() {
           </div>
           <Link to="/" className="brand-link" aria-label="Daybreak Collectibles home"><Wordmark height={46} /></Link>
           <div className="s-actions">
-            <Link className="icon-btn desk-only" to="/account" aria-label="Account"><Icon name="user" stroke={1.4} /></Link>
             <Link className="icon-btn" to="/wishlist" aria-label="Wishlist"><Icon name="heart" stroke={1.4} />{shop.wish.length > 0 && <span className="count">{shop.wish.length}</span>}</Link>
             <button className="icon-btn" onClick={() => shop.setCartOpen(true)} aria-label={`Bag, ${shop.count} items`}><Icon name="bag" stroke={1.4} />{shop.count > 0 && <span className="count">{shop.count}</span>}</button>
           </div>
@@ -196,7 +195,6 @@ export default function StoreLayout() {
             <Link to="/sets">Shop by set<Icon name="right" size={16} /></Link>
             <Link to="/recently-sold">Recently sold<Icon name="right" size={16} /></Link>
             <h5 className="eyebrow">Client care</h5>
-            <Link to="/account">Account & orders<Icon name="right" size={16} /></Link>
             <Link to="/shipping-returns">Shipping & returns<Icon name="right" size={16} /></Link>
             <Link to="/contact">Contact<Icon name="right" size={16} /></Link>
           </nav>

@@ -13,20 +13,20 @@ const ptcg = (set, num) => ({ url: `https://images.pokemontcg.io/${set}/${num}_h
 const tcgdex = (lang, serie, set, num) => ({ url: `https://assets.tcgdex.net/${lang}/${serie}/${set}/${num}/high.webp`, source: 'TCGdex (assets.tcgdex.net)', attribution: 'Card image © The Pokémon Company / Nintendo / Creatures / GAME FREAK' });
 
 export const SEED_LOCATIONS = [
-  { id: 'loc-main', name: 'Main inventory', parentId: null },
-  { id: 'loc-slab-display', name: 'PSA Slab Display', parentId: 'loc-main' },
-  { id: 'loc-slab-storage', name: 'PSA Storage', parentId: 'loc-main' },
-  { id: 'loc-raw', name: 'Raw Singles', parentId: 'loc-main' },
-  { id: 'loc-binder-1', name: 'Binder 1', parentId: 'loc-raw' },
-  { id: 'loc-binder-2', name: 'Binder 2', parentId: 'loc-raw' },
-  { id: 'loc-box-1', name: 'Box 1', parentId: 'loc-raw' },
-  { id: 'loc-sealed', name: 'Sealed Products', parentId: 'loc-main' },
-  { id: 'loc-shelf-a', name: 'Storage Shelf A', parentId: 'loc-sealed' },
-  { id: 'loc-shelf-b', name: 'Storage Shelf B', parentId: 'loc-sealed' },
-  { id: 'loc-guards', name: 'Extended Art Guards', parentId: 'loc-main' },
-  { id: 'loc-guard-box-1', name: 'Storage Box 1', parentId: 'loc-guards' },
-  { id: 'loc-guard-box-2', name: 'Storage Box 2', parentId: 'loc-guards' },
-  { id: 'loc-showcase-1', name: 'Showcase Row 1', parentId: 'loc-main' },
+  { id: 'loc-main', name: 'Main inventory', parentId: null, demo: true },
+  { id: 'loc-slab-display', name: 'PSA Slab Display', parentId: 'loc-main', demo: true },
+  { id: 'loc-slab-storage', name: 'PSA Storage', parentId: 'loc-main', demo: true },
+  { id: 'loc-raw', name: 'Raw Singles', parentId: 'loc-main', demo: true },
+  { id: 'loc-binder-1', name: 'Binder 1', parentId: 'loc-raw', demo: true },
+  { id: 'loc-binder-2', name: 'Binder 2', parentId: 'loc-raw', demo: true },
+  { id: 'loc-box-1', name: 'Box 1', parentId: 'loc-raw', demo: true },
+  { id: 'loc-sealed', name: 'Sealed Products', parentId: 'loc-main', demo: true },
+  { id: 'loc-shelf-a', name: 'Storage Shelf A', parentId: 'loc-sealed', demo: true },
+  { id: 'loc-shelf-b', name: 'Storage Shelf B', parentId: 'loc-sealed', demo: true },
+  { id: 'loc-guards', name: 'Extended Art Guards', parentId: 'loc-main', demo: true },
+  { id: 'loc-guard-box-1', name: 'Storage Box 1', parentId: 'loc-guards', demo: true },
+  { id: 'loc-guard-box-2', name: 'Storage Box 2', parentId: 'loc-guards', demo: true },
+  { id: 'loc-showcase-1', name: 'Showcase Row 1', parentId: 'loc-main', demo: true },
 ];
 
 // product: catalogue record. units: physical copies (or lots for identical sealed/guards).
