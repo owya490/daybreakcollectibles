@@ -6,7 +6,7 @@ import Icon from '../components/Icon.jsx';
 import { CardLookup, ProductFields, UnitFields, ImageManager, candidateToProduct, marketFrom } from './common.jsx';
 import { num, TYPE_LABEL } from '../lib/util.js';
 
-export const blankUnit = (type) => ({ condition: type === 'single' ? 'Near Mint' : type === 'sealed' ? 'Factory Sealed' : type === 'guard' ? 'New' : '', grade: '', cert: '', certVerified: false, cost: '', ask: '', qty: 1, locationId: null, published: true, negotiable: false, notes: '', acquiredAt: new Date().toISOString(), market: null });
+export const blankUnit = (type) => ({ condition: type === 'single' ? 'Near Mint' : type === 'sealed' ? 'Factory Sealed' : type === 'guard' ? 'New' : '', grade: '', cert: '', certVerified: false, cost: '', ask: '', qty: 1, published: true, negotiable: false, notes: '', acquiredAt: new Date().toISOString(), market: null });
 export const blankProduct = (type) => ({ type, name: '', pokemon: '', set: '', number: '', language: type === 'guard' ? '' : 'English', rarity: '', variant: '', images: [], description: '', ...(type === 'guard' ? { set: 'Daybreak Originals', compatibility: 'Standard PSA holder (current label)' } : {}) });
 
 /** Shared save handler: duplicate checks + add. Returns true on success. */

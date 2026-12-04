@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useDB, listings, fxToAud, locationPath, availableQty, productById } from '../data/db.js';
+import { useDB, listings, fxToAud, availableQty, productById } from '../data/db.js';
 import { searchCards, bestPrice } from '../services/cardData.js';
 import { suggestAsk, toMarketRef } from '../services/pricing.js';
 import { Field, MoneyInput, ProductImage, useToast } from '../components/ui.jsx';
@@ -120,17 +120,6 @@ export function InventoryPicker({ onPick, exclude = [], autoFocus, big, includeU
   );
 }
 
-export function LocationSelect({ value, onChange, allowEmpty = true }) {
-  const s = useDB();
-  const opts = s.locations.map((l) => ({ id: l.id, label: locationPath(s, l.id) })).sort((a, b) => a.label.localeCompare(b.label));
-  return (
-    <select className="select" value={value || ''} onChange={(e) => onChange(e.target.value || null)}>
-      {allowEmpty && <option value="">Unassigned</option>}
-      {opts.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-    </select>
-  );
-}
-
 export function Pickers({ value, onChange, options }) {
   return <div className="pickers">{options.map((o) => { const v = typeof o === 'string' ? o : o.value; const l = typeof o === 'string' ? o : o.label; return <button key={v} type="button" className={cls(value === v && 'on')} onClick={() => onChange(v)}>{l}</button>; })}</div>;
 }
@@ -167,7 +156,7 @@ export function ProductFields({ p, set }) {
   );
 }
 
-/** Physical unit fields: condition/grade, cost, asking price with suggestion, qty, location. */
+/** Physical unit fields: condition/grade, cost, asking price with suggestion, qty. */
 export function UnitFields({ type, u, set, market }) {
   const marketAud = market?.aud ?? u.market?.aud ?? null;
   const suggested = suggestAsk(marketAud);
@@ -191,10 +180,7 @@ export function UnitFields({ type, u, set, market }) {
         {suggested != null && <button type="button" className="chip" onClick={() => set({ ...u, ask: suggested })}>Use suggested {aud(suggested)}</button>}
         {u.ask !== '' && u.cost !== '' && <span className={cls('badge', margin >= 0 ? 'green' : 'red')}>Margin {aud(margin)}{num(u.ask) > 0 ? ` (${Math.round((margin / num(u.ask)) * 100)}%)` : ''}</span>}
       </div>
-      <div className="grid-2 collapse">
-        <Field label="Location"><LocationSelect value={u.locationId} onChange={(v) => set({ ...u, locationId: v })} /></Field>
-        <Field label="Date acquired"><input className="input" type="date" value={(u.acquiredAt || new Date().toISOString()).slice(0, 10)} onChange={(e) => set({ ...u, acquiredAt: new Date(e.target.value).toISOString() })} /></Field>
-      </div>
+      <Field label="Date acquired"><input className="input" type="date" value={(u.acquiredAt || new Date().toISOString()).slice(0, 10)} onChange={(e) => set({ ...u, acquiredAt: new Date(e.target.value).toISOString() })} /></Field>
       <div className="row wrap">
         <label className="check"><input type="checkbox" checked={!!u.published} onChange={(e) => set({ ...u, published: e.target.checked })} /> Publish to storefront</label>
         <label className="check"><input type="checkbox" checked={!!u.negotiable} onChange={(e) => set({ ...u, negotiable: e.target.checked })} /> Negotiable</label>

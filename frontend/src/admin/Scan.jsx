@@ -83,7 +83,7 @@ export default function Scan() {
   const onCode = useCallback((raw) => setCode((c) => (c?.raw === raw ? c : { raw, ...interpretCode(raw) })), []);
   const cam = useCamera({ onCode });
   const fileRef = useRef(null);
-  const sticky = useRef({ cost: '', locationId: null, condition: 'Near Mint' });
+  const sticky = useRef({ cost: '', condition: 'Near Mint' });
 
   useEffect(() => { if (phase === 'scan') cam.start(); else cam.stop(); }, [phase]);
   useEffect(() => { if (code?.kind === 'psa') { cam.stop(); nav(`/admin/psa?cert=${code.cert}`); } }, [code]);
@@ -102,14 +102,14 @@ export default function Scan() {
     const p = c ? candidateToProduct(c, type) : blankProduct(type);
     const dup = c && findDuplicateProduct(s, p);
     setProduct(dup ? { ...dup, _reuse: dup.id } : p);
-    setUnit({ ...blankUnit(type), cost: sticky.current.cost, locationId: sticky.current.locationId, condition: type === 'single' ? sticky.current.condition : '', market: marketFrom(pr) });
+    setUnit({ ...blankUnit(type), cost: sticky.current.cost, condition: type === 'single' ? sticky.current.condition : '', market: marketFrom(pr) });
     setPhase('confirm');
   };
   const save = (again) => {
     const { _reuse, ...p } = product;
     if (photo && !p.images?.length) p.images = [{ url: photo, source: 'Scanned photo (Daybreak)' }];
     if (!saveDraft({ product: p, unit, toast, reuse: _reuse })) return;
-    sticky.current = { cost: '', locationId: unit.locationId, condition: unit.condition || 'Near Mint' };
+    sticky.current = { cost: '', condition: unit.condition || 'Near Mint' };
     setSession((x) => [{ name: p.name, ask: unit.ask, at: Date.now() }, ...x]);
     setProduct(null); setPhoto(null); setHint({});
     setPhase(again ? 'scan' : 'done');

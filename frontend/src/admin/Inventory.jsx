@@ -1,20 +1,20 @@
 import { useMemo, useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useDB, productById, locationPath, updateUnits, availableQty, addInventory, findDuplicateProduct, findCert, getState } from '../data/db.js';
+import { useDB, productById, updateUnits, availableQty, addInventory, findDuplicateProduct, findCert, getState } from '../data/db.js';
 import { ProductImage, Modal, useToast, useConfirm, Field, MoneyInput, Empty } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import UnitEditor from './UnitEditor.jsx';
-import { LocationSelect, MarketBadge } from './common.jsx';
+import { MarketBadge } from './common.jsx';
 import { suggestAsk, roundPrice } from '../services/pricing.js';
 import { aud, cls, TYPE_LABEL, toCSV, parseCSV, download, num, fmtDate, COND_SHORT, LANGUAGES } from '../lib/util.js';
 
-export function exportInventoryCSV(rows, s) {
+export function exportInventoryCSV(rows) {
   const csv = toCSV(rows, [
     { label: 'SKU', get: (r) => r.sku }, { label: 'Type', get: (r) => TYPE_LABEL[r.type] }, { label: 'Product', get: (r) => r.name }, { label: 'Pokemon', get: (r) => r.pokemon },
     { label: 'Set', get: (r) => r.set }, { label: 'Number', get: (r) => r.number }, { label: 'Language', get: (r) => r.language }, { label: 'Variant', get: (r) => r.variant },
     { label: 'Condition', get: (r) => r.condition }, { label: 'PSA Grade', get: (r) => r.grade }, { label: 'PSA Cert', get: (r) => r.cert }, { label: 'Cert Verified', get: (r) => (r.certVerified ? 'yes' : 'no') },
     { label: 'Quantity', get: (r) => r.qty }, { label: 'Cost (AUD)', get: (r) => r.cost }, { label: 'Asking (AUD)', get: (r) => r.ask }, { label: 'Market (AUD)', get: (r) => r.market?.aud ?? '' },
-    { label: 'Market Source', get: (r) => r.market?.source ?? '' }, { label: 'Location', get: (r) => locationPath(s, r.locationId) }, { label: 'Date Acquired', get: (r) => (r.acquiredAt || '').slice(0, 10) },
+    { label: 'Market Source', get: (r) => r.market?.source ?? '' }, { label: 'Date Acquired', get: (r) => (r.acquiredAt || '').slice(0, 10) },
     { label: 'Status', get: (r) => r.status }, { label: 'Published', get: (r) => (r.published ? 'yes' : 'no') },
   ]);
   download(`daybreak-inventory-${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv');
@@ -28,7 +28,6 @@ export default function Inventory() {
   const [q, setQ] = useState(sp.get('q') || '');
   const [type, setType] = useState(sp.get('type') || '');
   const [status, setStatus] = useState('in');
-  const [loc, setLoc] = useState('');
   const [pub, setPub] = useState('');
   const [lang, setLang] = useState('');
   const [sort, setSort] = useState('new');
@@ -42,14 +41,13 @@ export default function Inventory() {
 
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
-    const locIds = loc ? new Set([loc, ...descendants(s, loc)]) : null;
     let xs = s.units.map((u) => ({ ...productById(s, u.productId), ...u, unitId: u.id, avail: availableQty(u) })).filter((r) => r.name);
     xs = xs.filter((r) => (status === 'in' ? r.status === 'available' && r.qty > 0 : status === 'all' ? r.status !== 'archived' : r.status === status)
-      && (!type || r.type === type) && (!locIds || locIds.has(r.locationId)) && (!pub || (pub === 'yes') === !!r.published) && (!lang || r.language === lang)
+      && (!type || r.type === type) && (!pub || (pub === 'yes') === !!r.published) && (!lang || r.language === lang)
       && (!t || [r.name, r.sku, r.cert, r.set, r.number, r.pokemon, r.notes].filter(Boolean).join(' ').toLowerCase().includes(t)));
-    const by = { new: (a, b) => new Date(b.createdAt) - new Date(a.createdAt), name: (a, b) => a.name.localeCompare(b.name), 'ask-desc': (a, b) => b.ask - a.ask, 'ask-asc': (a, b) => a.ask - b.ask, margin: (a, b) => (b.ask - b.cost) - (a.ask - a.cost), loc: (a, b) => locationPath(s, a.locationId).localeCompare(locationPath(s, b.locationId)), old: (a, b) => new Date(a.acquiredAt) - new Date(b.acquiredAt) }[sort];
+    const by = { new: (a, b) => new Date(b.createdAt) - new Date(a.createdAt), name: (a, b) => a.name.localeCompare(b.name), 'ask-desc': (a, b) => b.ask - a.ask, 'ask-asc': (a, b) => a.ask - b.ask, margin: (a, b) => (b.ask - b.cost) - (a.ask - a.cost), old: (a, b) => new Date(a.acquiredAt) - new Date(b.acquiredAt) }[sort];
     return xs.sort(by);
-  }, [s, q, type, status, loc, pub, lang, sort]);
+  }, [s, q, type, status, pub, lang, sort]);
 
   const totals = rows.reduce((a, r) => ({ qty: a.qty + r.qty, ask: a.ask + r.ask * r.qty, cost: a.cost + r.cost * r.qty }), { qty: 0, ask: 0, cost: 0 });
   const allSel = rows.length > 0 && rows.slice(0, limit).every((r) => sel.includes(r.unitId));
@@ -62,7 +60,7 @@ export default function Inventory() {
         <div><h1>Inventory</h1><p>{rows.length} records · {totals.qty} units · {aud(totals.ask, { round: true })} at asking · {aud(totals.cost, { round: true })} cost</p></div>
         <div className="row wrap">
           <button className="btn secondary" onClick={() => setImporting(true)}><Icon name="upload" size={16} />Import CSV</button>
-          <button className="btn secondary" onClick={() => exportInventoryCSV(rows, s)}><Icon name="download" size={16} />CSV</button>
+          <button className="btn secondary" onClick={() => exportInventoryCSV(rows)}><Icon name="download" size={16} />CSV</button>
           <button className="btn secondary" onClick={() => { setPrinting(true); setTimeout(() => { window.print(); setPrinting(false); }, 200); }}><Icon name="printer" size={16} />PDF</button>
           <Link to="/admin/inventory/new" className="btn"><Icon name="plus" size={16} />Add</Link>
         </div>
@@ -72,19 +70,16 @@ export default function Inventory() {
         <input className="input search" placeholder="Search name, SKU, cert, set, number" value={q} onChange={(e) => { setQ(e.target.value); setSp(e.target.value ? { q: e.target.value } : {}, { replace: true }); }} />
         <select className="select" value={type} onChange={(e) => setType(e.target.value)}><option value="">All types</option>{Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select className="select" value={status} onChange={(e) => setStatus(e.target.value)}><option value="in">In stock</option><option value="sold">Sold</option><option value="archived">Archived</option><option value="all">All (not archived)</option></select>
-        <div style={{ minWidth: 160, flex: "1 1 160px", maxWidth: 240 }}><LocationSelect value={loc} onChange={(v) => setLoc(v || '')} /></div>
         <select className="select" value={pub} onChange={(e) => setPub(e.target.value)}><option value="">Online: any</option><option value="yes">Published</option><option value="no">Unpublished</option></select>
         <select className="select" value={lang} onChange={(e) => setLang(e.target.value)}><option value="">All languages</option>{LANGUAGES.map((l) => <option key={l}>{l}</option>)}</select>
-        <select className="select" value={sort} onChange={(e) => setSort(e.target.value)}><option value="new">Newest</option><option value="old">Oldest acquired</option><option value="name">Name</option><option value="ask-desc">Price high-low</option><option value="ask-asc">Price low-high</option><option value="margin">Margin</option><option value="loc">Location</option></select>
+        <select className="select" value={sort} onChange={(e) => setSort(e.target.value)}><option value="new">Newest</option><option value="old">Oldest acquired</option><option value="name">Name</option><option value="ask-desc">Price high-low</option><option value="ask-asc">Price low-high</option><option value="margin">Margin</option></select>
       </div>
       {sel.length > 0 && (
         <div className="bulkbar">
           <b>{sel.length} selected</b>
           <button className="btn secondary sm" onClick={() => setBulk('price')}>Edit prices</button>
-          <button className="btn secondary sm" onClick={() => setBulk('move')}>Move location</button>
           <button className="btn secondary sm" onClick={() => { updateUnits(sel, { published: true }, 'bulk.publish'); toast(`${sel.length} published`); }}>Publish</button>
           <button className="btn secondary sm" onClick={() => { updateUnits(sel, { published: false }, 'bulk.unpublish'); toast(`${sel.length} unpublished`); }}>Unpublish</button>
-          <button className="btn secondary sm" onClick={() => { updateUnits(sel, { labelPrintedAt: null }, 'bulk.label-queue'); toast('Queued for label printing'); }}>Queue labels</button>
           <button className="btn secondary sm" onClick={async () => { if (await confirm({ title: `Archive ${sel.length} items?`, body: 'Archived items leave the storefront and stock totals. History is kept.', ok: 'Archive', danger: true })) { updateUnits(sel, { status: 'archived', published: false }, 'bulk.archive'); setSel([]); toast('Archived'); } }}>Archive</button>
           <button className="btn ghost sm" style={{ color: '#fff', marginLeft: 'auto' }} onClick={() => setSel([])}>Clear</button>
         </div>
@@ -94,7 +89,7 @@ export default function Inventory() {
           <table className="t">
             <thead><tr>
               <th style={{ width: 30 }}><input type="checkbox" checked={allSel} onChange={() => setSel(allSel ? [] : rows.slice(0, limit).map((r) => r.unitId))} aria-label="Select all" /></th>
-              <th></th><th>Item</th><th>Type</th><th>Grade / cond.</th><th>Language</th><th className="num">Qty</th><th className="num">Cost</th><th className="num">Asking</th><th>Market</th><th>Location</th><th>Online</th>
+              <th></th><th>Item</th><th>Type</th><th>Grade / cond.</th><th>Language</th><th className="num">Qty</th><th className="num">Cost</th><th className="num">Asking</th><th>Market</th><th>Online</th>
             </tr></thead>
             <tbody>{rows.slice(0, limit).map((r) => (
               <tr key={r.unitId} className={cls('click', sel.includes(r.unitId) && 'sel')} onClick={() => setEdit(r.unitId)}>
@@ -108,7 +103,6 @@ export default function Inventory() {
                 <td className="num">{aud(r.cost)}</td>
                 <td className="num"><b>{aud(r.ask)}</b></td>
                 <td><MarketBadge market={r.market} /></td>
-                <td className="small">{locationPath(s, r.locationId)}</td>
                 <td>{r.published ? <span className="badge green">Live</span> : <span className="badge grey">Hidden</span>}</td>
               </tr>
             ))}</tbody>
@@ -119,7 +113,7 @@ export default function Inventory() {
             <div key={r.unitId} className="inv-card" onClick={() => setEdit(r.unitId)}>
               <input type="checkbox" checked={sel.includes(r.unitId)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(r.unitId)} aria-label={`Select ${r.sku}`} style={{ width: 20, height: 20 }} />
               <ProductImage product={r} compact />
-              <div style={{ minWidth: 0 }}><div className="cell-title truncate">{r.name}</div><div className="cell-sub truncate">{r.type === 'slab' ? `PSA ${r.grade}` : COND_SHORT[r.condition] || r.condition} · {r.sku} · ×{r.qty}</div><div className="cell-sub truncate">{locationPath(s, r.locationId)}</div></div>
+              <div style={{ minWidth: 0 }}><div className="cell-title truncate">{r.name}</div><div className="cell-sub truncate">{r.type === 'slab' ? `PSA ${r.grade}` : COND_SHORT[r.condition] || r.condition} · {r.sku} · ×{r.qty}</div></div>
               <div className="right"><b>{aud(r.ask)}</b><div className="cell-sub">cost {aud(r.cost)}</div>{!r.published && <span className="badge grey">Hidden</span>}</div>
             </div>
           ))}
@@ -128,25 +122,17 @@ export default function Inventory() {
       </>)}
       {edit && <UnitEditor unitId={edit} onClose={() => setEdit(null)} />}
       {bulk === 'price' && <BulkPrice ids={sel} onClose={() => setBulk(null)} />}
-      {bulk === 'move' && <BulkMove ids={sel} onClose={() => { setBulk(null); setSel([]); }} />}
       {importing && <ImportCSV onClose={() => setImporting(false)} />}
       {printing && (
         <div className="print-area doc print-only">
           <h2 className="serif" style={{ color: '#00009E' }}>Daybreak Collectibles · Inventory report · {fmtDate(new Date().toISOString())}</h2>
           <p>{rows.length} records · {totals.qty} units · {aud(totals.ask)} at asking · {aud(totals.cost)} at cost</p>
-          <table className="t"><thead><tr><th>SKU</th><th>Item</th><th>Grade/Cond</th><th>Location</th><th className="num">Qty</th><th className="num">Cost</th><th className="num">Asking</th></tr></thead>
-            <tbody>{rows.map((r) => <tr key={r.unitId}><td>{r.sku}</td><td>{r.name}<br /><small>{r.set} {r.number}</small></td><td>{r.grade ? `PSA ${r.grade}` : r.condition}</td><td>{locationPath(s, r.locationId)}</td><td className="num">{r.qty}</td><td className="num">{aud(r.cost)}</td><td className="num">{aud(r.ask)}</td></tr>)}</tbody></table>
+          <table className="t"><thead><tr><th>SKU</th><th>Item</th><th>Grade/Cond</th><th className="num">Qty</th><th className="num">Cost</th><th className="num">Asking</th></tr></thead>
+            <tbody>{rows.map((r) => <tr key={r.unitId}><td>{r.sku}</td><td>{r.name}<br /><small>{r.set} {r.number}</small></td><td>{r.grade ? `PSA ${r.grade}` : r.condition}</td><td className="num">{r.qty}</td><td className="num">{aud(r.cost)}</td><td className="num">{aud(r.ask)}</td></tr>)}</tbody></table>
         </div>
       )}
     </>
   );
-}
-
-export function descendants(s, id) {
-  const out = [];
-  const walk = (pid) => s.locations.filter((l) => l.parentId === pid).forEach((l) => { out.push(l.id); walk(l.id); });
-  walk(id);
-  return out;
 }
 
 function BulkPrice({ ids, onClose }) {
@@ -170,19 +156,8 @@ function BulkPrice({ ids, onClose }) {
         {mode !== 'rule' ? <Field label={mode === 'percent' ? 'Percent (e.g. -10 for 10% off)' : mode === 'fixed' ? 'Amount to add (negative to reduce)' : 'New asking price'}><input className="input" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} autoFocus /></Field>
           : <div className="notice small">Uses each item's stored market reference and your rule in Pricing settings. {skipped > 0 && `${skipped} item(s) have no market data and keep their price.`}</div>}
         <div className="table-wrap" style={{ maxHeight: 260, overflowY: 'auto' }}><table className="t"><tbody>{units.slice(0, 50).map((u) => <tr key={u.id}><td className="small">{productById(s, u.productId)?.name}</td><td className="num muted">{aud(u.ask)}</td><td className="num"><b>{aud(compute(u))}</b></td></tr>)}</tbody></table></div>
-        <div className="row end"><button className="btn secondary" onClick={onClose}>Cancel</button><button className="btn" disabled={mode !== 'rule' && v === ''} onClick={() => { updateUnits(ids, (u) => ({ ask: compute(u), labelPrintedAt: null }), 'bulk.price'); toast('Prices updated and queued for new labels'); onClose(); }}>Apply</button></div>
+        <div className="row end"><button className="btn secondary" onClick={onClose}>Cancel</button><button className="btn" disabled={mode !== 'rule' && v === ''} onClick={() => { updateUnits(ids, (u) => ({ ask: compute(u) }), 'bulk.price'); toast('Prices updated'); onClose(); }}>Apply</button></div>
       </div>
-    </Modal>
-  );
-}
-
-function BulkMove({ ids, onClose }) {
-  const toast = useToast();
-  const [loc, setLoc] = useState(null);
-  return (
-    <Modal title={`Move ${ids.length} items`} onClose={onClose} width={420}>
-      <div className="stack"><Field label="New location"><LocationSelect value={loc} onChange={setLoc} /></Field>
-        <div className="row end"><button className="btn secondary" onClick={onClose}>Cancel</button><button className="btn" onClick={() => { updateUnits(ids, { locationId: loc }, 'bulk.move'); toast('Moved'); onClose(); }}>Move</button></div></div>
     </Modal>
   );
 }
@@ -212,7 +187,7 @@ function ImportCSV({ onClose }) {
   const [data, setData] = useState(null);
   const [map, setMap] = useState({});
   const [dupMode, setDupMode] = useState('skip');
-  const [defaults, setDefaults] = useState({ language: 'English', publish: false, location: null, marketCurrency: 'USD' });
+  const [defaults, setDefaults] = useState({ language: 'English', publish: false, marketCurrency: 'USD' });
   const onFile = async (f) => {
     const parsed = parseCSV(await f.text());
     if (!parsed.headers.length) return toast('That file has no rows', 'err');
@@ -231,7 +206,7 @@ function ImportCSV({ onClose }) {
       const mRaw = num(g('market'));
       const fx = defaults.marketCurrency === 'USD' ? s.settings.fx.usdAud : 1;
       const market = mRaw ? { value: mRaw, currency: defaults.marketCurrency, aud: Math.round(mRaw * fx * 100) / 100, source: 'Imported CSV (not live)', updatedAt: new Date().toISOString(), stale: true, fxRate: fx } : null;
-      const unit = { condition: type === 'single' ? COND_MAP[String(g('condition')).toLowerCase()] || 'Near Mint' : type === 'sealed' ? 'Factory Sealed' : '', grade: type === 'slab' ? grade : '', cert: g('cert'), qty: type === 'slab' ? 1 : Math.max(1, parseInt(g('qty'), 10) || 1), cost: num(g('cost')), ask: num(g('ask')) || (market ? suggestAsk(market.aud) || 0 : 0), market, published: defaults.publish, locationId: defaults.location };
+      const unit = { condition: type === 'single' ? COND_MAP[String(g('condition')).toLowerCase()] || 'Near Mint' : type === 'sealed' ? 'Factory Sealed' : '', grade: type === 'slab' ? grade : '', cert: g('cert'), qty: type === 'slab' ? 1 : Math.max(1, parseInt(g('qty'), 10) || 1), cost: num(g('cost')), ask: num(g('ask')) || (market ? suggestAsk(market.aud) || 0 : 0), market, published: defaults.publish };
       const certDup = unit.cert && findCert(s, unit.cert);
       const prodDup = findDuplicateProduct(s, product);
       return { product, unit, certDup, prodDup, valid: !!product.name };
@@ -262,7 +237,6 @@ function ImportCSV({ onClose }) {
           <div className="grid-4">
             <Field label="Default language"><select className="select" value={defaults.language} onChange={(e) => setDefaults({ ...defaults, language: e.target.value })}>{LANGUAGES.map((l) => <option key={l}>{l}</option>)}</select></Field>
             <Field label="Market price currency"><select className="select" value={defaults.marketCurrency} onChange={(e) => setDefaults({ ...defaults, marketCurrency: e.target.value })}><option>USD</option><option>AUD</option></select></Field>
-            <Field label="Location"><LocationSelect value={defaults.location} onChange={(v) => setDefaults({ ...defaults, location: v })} /></Field>
             <Field label="If product already exists"><select className="select" value={dupMode} onChange={(e) => setDupMode(e.target.value)}><option value="skip">Skip (avoid double-counting)</option><option value="add">Add as another copy</option></select></Field>
           </div>
           <label className="check"><input type="checkbox" checked={defaults.publish} onChange={(e) => setDefaults({ ...defaults, publish: e.target.checked })} /> Publish imported items to the storefront</label>

@@ -12,12 +12,9 @@ import Scan from './Scan.jsx';
 import PsaLookup from './PsaLookup.jsx';
 import Pricing from './Pricing.jsx';
 import { Purchases, BuySheet } from './Purchases.jsx';
-import Trade from './Trade.jsx';
-import { Customers, StoreCredit } from './Customers.jsx';
+import { Customers } from './Customers.jsx';
 import POS from './POS.jsx';
 import Orders from './Orders.jsx';
-import Locations from './Locations.jsx';
-import Labels from './Labels.jsx';
 import Guards from './Guards.jsx';
 import Reports from './Reports.jsx';
 import Transactions from './Transactions.jsx';
@@ -26,9 +23,9 @@ import Settings from './Settings.jsx';
 
 const NAV = [
   { h: 'Overview', items: [['', 'Dashboard', 'grid']] },
-  { h: 'Inventory', items: [['inventory', 'Inventory', 'layers'], ['inventory/new', 'Add Inventory', 'plus'], ['scan', 'Scan Cards', 'scan'], ['psa', 'PSA Lookup', 'shield'], ['pricing', 'Pricing', 'dollar'], ['locations', 'Locations', 'pin'], ['labels', 'Price Labels', 'printer'], ['guards', 'Art Guards', 'sparkle']] },
-  { h: 'Buy · Sell · Trade', items: [['pos', 'Point of Sale', 'store'], ['buy-sheet', 'Buy Sheet', 'receipt'], ['purchases', 'Purchases', 'box'], ['trade', 'Trade Calculator', 'repeat'], ['transactions', 'Transactions', 'credit']] },
-  { h: 'Customers & orders', items: [['orders', 'Online Orders', 'bag', 'orders'], ['fulfilment', 'Shipping & Fulfilment', 'truck'], ['customers', 'Customers', 'users'], ['store-credit', 'Store Credit', 'credit']] },
+  { h: 'Inventory', items: [['inventory', 'Inventory', 'layers'], ['inventory/new', 'Add Inventory', 'plus'], ['scan', 'Scan Cards', 'scan'], ['psa', 'PSA Lookup', 'shield'], ['pricing', 'Pricing', 'dollar'], ['guards', 'Art Guards', 'sparkle']] },
+  { h: 'Buy · Sell · Trade', items: [['pos', 'Point of Sale', 'store'], ['buy-sheet', 'Buy Sheet', 'receipt'], ['purchases', 'Purchases', 'box'], ['transactions', 'Transactions', 'credit']] },
+  { h: 'Customers & orders', items: [['orders', 'Online Orders', 'bag', 'orders'], ['fulfilment', 'Shipping & Fulfilment', 'truck'], ['customers', 'Customers', 'users']] },
   { h: 'Business', items: [['reports', 'Reports', 'chart'], ['integrations', 'API Integrations', 'plug'], ['settings', 'Settings', 'settings']] },
 ];
 
@@ -147,14 +144,10 @@ export default function AdminApp() {
             <Route path="pricing" element={<Pricing />} />
             <Route path="purchases" element={<Purchases />} />
             <Route path="buy-sheet" element={<BuySheet />} />
-            <Route path="trade" element={<Trade />} />
             <Route path="customers" element={<Customers />} />
-            <Route path="store-credit" element={<StoreCredit />} />
             <Route path="pos" element={<POS />} />
             <Route path="orders" element={<Orders />} />
             <Route path="fulfilment" element={<Orders fulfilment />} />
-            <Route path="locations" element={<Locations />} />
-            <Route path="labels" element={<Labels />} />
             <Route path="guards" element={<Guards />} />
             <Route path="reports" element={<Reports />} />
             <Route path="transactions" element={<Transactions />} />
@@ -169,7 +162,6 @@ export default function AdminApp() {
         <NavLink to="/admin/inventory"><Icon name="layers" />Stock</NavLink>
         <NavLink to="/admin/scan" className="scan"><span className="ic"><Icon name="scan" /></span></NavLink>
         <NavLink to="/admin/show"><Icon name="store" />Sell</NavLink>
-        <NavLink to="/admin/trade"><Icon name="repeat" />Trade</NavLink>
       </nav>
     </div>
   );

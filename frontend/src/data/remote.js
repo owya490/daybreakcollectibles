@@ -19,7 +19,7 @@ export const supabase = enabled
 
 // App collection -> table name (orders, transactions, customers, ledger, audit, snapshots & outbox are not stored in Supabase)
 export const TABLES = {
-  products: 'products', units: 'units', locations: 'locations', priceHistory: 'price_history',
+  products: 'products', units: 'units', priceHistory: 'price_history',
 };
 export const rowId = (x) => String(x.id ?? x.day);
 

@@ -105,7 +105,7 @@ function RefreshInventory() {
       <div className="table-wrap"><table className="t"><thead><tr><th>Item</th><th>Language</th><th>Market</th><th>Source</th><th className="num">Asking</th><th className="num">Suggested</th><th></th></tr></thead>
         <tbody>{rows.map((r) => { const sug = r.market?.aud != null ? suggestAsk(r.market.aud) : null; return (
           <tr key={r.id}><td><div className="cell-title">{r.name}{r.grade ? ` · PSA ${r.grade}` : ''}</div><div className="cell-sub">{r.sku} · {r.set} {r.number}</div></td><td className="small">{r.language}</td><td><MarketBadge market={r.market} /></td><td className="tiny muted">{r.market?.source || '-'}{r.market?.label ? ` · ${r.market.label}` : ''}</td><td className="num"><b>{aud(r.ask)}</b></td><td className="num">{sug != null ? aud(sug) : '-'}</td>
-            <td>{sug != null && sug !== r.ask && <button className="btn sm secondary" onClick={() => { updateUnits([r.id], { ask: sug, labelPrintedAt: null }, 'pricing.apply'); toast('Asking price updated'); }}>Apply</button>}</td></tr>
+            <td>{sug != null && sug !== r.ask && <button className="btn sm secondary" onClick={() => { updateUnits([r.id], { ask: sug }, 'pricing.apply'); toast('Asking price updated'); }}>Apply</button>}</td></tr>
         ); })}</tbody></table></div>
     </div>
   );

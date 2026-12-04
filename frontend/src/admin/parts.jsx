@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useDB, creditBalance, upsertCustomer, fxToAud } from '../data/db.js';
 import { Modal, Field, MoneyInput, ProductImage, useToast, Seg } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
-import { CardLookup, ProductFields, Pickers, candidateToProduct, marketFrom, LocationSelect } from './common.jsx';
+import { CardLookup, ProductFields, Pickers, candidateToProduct, marketFrom } from './common.jsx';
 import { blankProduct } from './AddInventory.jsx';
 import { aud, num, r2, CONDITIONS, COND_SHORT, PSA_GRADES, SEALED_CONDITIONS, TYPE_LABEL, PAY_METHODS } from '../lib/util.js';
 
@@ -46,7 +46,7 @@ export function IncomingEditor({ onSave, onClose, mode = 'trade' }) {
   const [product, setProduct] = useState(blankProduct('single'));
   const [market, setMarket] = useState(null);
   const [manualMarket, setManualMarket] = useState('');
-  const [unit, setUnit] = useState({ condition: 'Near Mint', grade: '', cert: '', locationId: null, ask: '' });
+  const [unit, setUnit] = useState({ condition: 'Near Mint', grade: '', cert: '', ask: '' });
   const [qty, setQty] = useState(1);
   const [agreed, setAgreed] = useState('');
   const mAud = market?.aud ?? (manualMarket !== '' ? num(manualMarket) : null);
@@ -79,7 +79,6 @@ export function IncomingEditor({ onSave, onClose, mode = 'trade' }) {
               <Field label="Agreed value (each)"><MoneyInput value={agreed} onChange={setAgreed} /></Field>
               {mAud != null && <div className="row wrap">{[60, 70, 75, 80, 85, 90].map((p) => <button key={p} type="button" className={'chip' + (p === pct ? ' on' : '')} onClick={() => setAgreed(String(Math.round(mAud * p) / 100))}>{p}% · {aud(mAud * p / 100, { round: true })}</button>)}</div>}
               <Field label="Your future asking price (optional)"><MoneyInput value={unit.ask} onChange={(v) => setUnit({ ...unit, ask: v })} /></Field>
-              <Field label="Store in"><LocationSelect value={unit.locationId} onChange={(v) => setUnit({ ...unit, locationId: v })} /></Field>
               <button className="btn lg" disabled={!product.name || agreed === ''} onClick={save}>Add · {aud(num(agreed) * (type === 'slab' ? 1 : num(qty) || 1))}</button>
               <p className="tiny muted">Added items go into inventory unpublished, at the agreed value as cost.</p>
             </div>
