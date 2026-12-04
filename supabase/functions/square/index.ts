@@ -25,11 +25,21 @@ function json(data: unknown, status = 200) {
 
 function getSquareConfig() {
   const token = Deno.env.get("SQUARE_ACCESS_TOKEN") || "";
-  const locationId = Deno.env.get("SQUARE_LOCATION_ID") || "";
   const baseUrl = Deno.env.get("SQUARE_ENVIRONMENT") === "sandbox"
     ? "https://connect.squareupsandbox.com/v2"
     : "https://connect.squareup.com/v2";
-  return { token, locationId, baseUrl, configured: !!(token && locationId) };
+  return { token, baseUrl, configured: !!token };
+}
+
+let cachedLocationId: string | null = null;
+async function getLocationId(): Promise<string> {
+  if (cachedLocationId) return cachedLocationId;
+  const data = await squareFetch("/locations");
+  const locs = (data.locations || []) as { id: string; status?: string }[];
+  const active = locs.find((l) => l.status === "ACTIVE") || locs[0];
+  if (!active?.id) throw new Error("No Square location found on this account");
+  cachedLocationId = active.id;
+  return cachedLocationId;
 }
 
 async function squareFetch(path: string, opts: { method?: string; body?: unknown } = {}) {
@@ -110,7 +120,7 @@ function toDaybreakUnit(
     qty,
     status,
     published,
-    locationId: countObj?.location_id || meta.locationId || Deno.env.get("SQUARE_LOCATION_ID") || "",
+    locationId: meta.locationId || "",
     images: meta.images || [],
     reservations: [],
     updatedAt: variation.updated_at || item.updated_at || new Date().toISOString(),
@@ -124,7 +134,7 @@ function toDaybreakUnit(
   return unit;
 }
 
-function toSquareCatalogObject(unit: Record<string, unknown>, locationId: string) {
+function toSquareCatalogObject(unit: Record<string, unknown>) {
   const itemId = (unit.squareCatalogId as string) || `#item-${unit.id || Date.now()}`;
   const varId = (unit.squareVariationId as string) || `#var-${unit.id || Date.now()}`;
   const meta = {
@@ -137,7 +147,7 @@ function toSquareCatalogObject(unit: Record<string, unknown>, locationId: string
     status: unit.status || "available",
     cost: unit.cost ?? 0,
     notes: unit.notes || "",
-    locationId: unit.locationId || locationId,
+    locationId: unit.locationId || "",
     images: unit.images || [],
     acquiredAt: unit.acquiredAt || null,
   };
@@ -145,7 +155,6 @@ function toSquareCatalogObject(unit: Record<string, unknown>, locationId: string
   return {
     type: "ITEM",
     id: itemId,
-    present_at_location_ids: locationId ? [locationId] : undefined,
     item_data: {
       name: unit.name || unit.sku || "Pokémon Card",
       description: [unit.grade ? `PSA ${unit.grade}` : unit.condition, unit.cert ? `Cert #${unit.cert}` : ""]
@@ -155,7 +164,6 @@ function toSquareCatalogObject(unit: Record<string, unknown>, locationId: string
         {
           type: "ITEM_VARIATION",
           id: varId,
-          present_at_location_ids: locationId ? [locationId] : undefined,
           custom_attribute_values: {
             daybreak_meta: {
               name: "daybreak_meta",
@@ -185,13 +193,15 @@ Deno.serve(async (req: Request) => {
 
   const cfg = getSquareConfig();
   if (!cfg.configured) {
-    return json({ error: "Square is not configured (set SQUARE_ACCESS_TOKEN and SQUARE_LOCATION_ID secrets)" }, 501);
+    return json({ error: "Square is not configured (set SQUARE_ACCESS_TOKEN secret)" }, 501);
   }
 
   const url = new URL(req.url);
   const sub = url.pathname.replace(/^.*\/square/, "") || "/inventory";
 
   try {
+    const locationId = await getLocationId();
+
     // --- /inventory ---
     if (sub === "/inventory" || sub === "/") {
       if (req.method === "GET") {
@@ -219,7 +229,7 @@ Deno.serve(async (req: Request) => {
           const chunk = variationIds.slice(i, i + 100);
           const inv = await squareFetch("/inventory/counts/batch-retrieve", {
             method: "POST",
-            body: { catalog_object_ids: chunk, location_ids: [cfg.locationId] },
+            body: { catalog_object_ids: chunk, location_ids: [locationId] },
           });
           for (const c of inv.counts || []) {
             if (c.state === "IN_STOCK") countsByVar.set(c.catalog_object_id, c);
@@ -239,13 +249,12 @@ Deno.serve(async (req: Request) => {
 
       if (req.method === "POST") {
         if (!await isAdminRequest(req)) return json({ error: "Admin authentication required" }, 401);
-        const { action, unit, units = [], variationId, quantity, delta, locationId } = await req.json();
-        const loc = locationId || cfg.locationId;
+        const { action, unit, units = [], variationId, quantity, delta } = await req.json();
 
         if (action === "upsert") {
           const list = unit ? [unit] : units;
           if (!list.length) return json({ error: "No units provided" }, 400);
-          const objects = list.map((u: Record<string, unknown>) => toSquareCatalogObject(u, loc));
+          const objects = list.map((u: Record<string, unknown>) => toSquareCatalogObject(u));
           const upserted = await squareFetch("/catalog/batch-upsert", {
             method: "POST",
             body: { idempotency_key: `upsert-${Date.now()}`, batches: [{ objects }] },
@@ -260,7 +269,7 @@ Deno.serve(async (req: Request) => {
               physical_count: {
                 catalog_object_id: (u.squareVariationId as string) || idMap.get(`#var-${u.id}`) || (u.id as string),
                 state: "IN_STOCK",
-                location_id: loc,
+                location_id: locationId,
                 quantity: String(Math.max(0, parseInt(String(u.qty), 10) || 0)),
                 occurred_at: new Date().toISOString(),
               },
@@ -277,8 +286,8 @@ Deno.serve(async (req: Request) => {
         if (action === "adjust") {
           if (!variationId) return json({ error: "variationId required" }, 400);
           const change = quantity != null
-            ? { type: "PHYSICAL_COUNT", physical_count: { catalog_object_id: variationId, state: "IN_STOCK", location_id: loc, quantity: String(Math.max(0, quantity)), occurred_at: new Date().toISOString() } }
-            : { type: "ADJUSTMENT", adjustment: { catalog_object_id: variationId, from_state: delta < 0 ? "IN_STOCK" : "NONE", to_state: delta < 0 ? "SOLD" : "IN_STOCK", location_id: loc, quantity: String(Math.abs(delta || 1)), occurred_at: new Date().toISOString() } };
+            ? { type: "PHYSICAL_COUNT", physical_count: { catalog_object_id: variationId, state: "IN_STOCK", location_id: locationId, quantity: String(Math.max(0, quantity)), occurred_at: new Date().toISOString() } }
+            : { type: "ADJUSTMENT", adjustment: { catalog_object_id: variationId, from_state: delta < 0 ? "IN_STOCK" : "NONE", to_state: delta < 0 ? "SOLD" : "IN_STOCK", location_id: locationId, quantity: String(Math.abs(delta || 1)), occurred_at: new Date().toISOString() } };
           await squareFetch("/inventory/changes/batch-create", {
             method: "POST",
             body: { idempotency_key: `adj-${Date.now()}`, changes: [change] },
@@ -329,7 +338,7 @@ Deno.serve(async (req: Request) => {
         body: {
           idempotency_key: `chk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           order: {
-            location_id: cfg.locationId,
+            location_id: locationId,
             reference_id: email || customer?.email || undefined,
             line_items: lineItems,
             discounts: totalDiscount > 0
@@ -355,7 +364,7 @@ Deno.serve(async (req: Request) => {
         const data = await squareFetch("/orders/search", {
           method: "POST",
           body: {
-            location_ids: [cfg.locationId],
+            location_ids: [locationId],
             query: { sort: { sort_field: "CREATED_AT", sort_order: "DESC" } },
             limit: 100,
           },
@@ -391,7 +400,7 @@ Deno.serve(async (req: Request) => {
           body: {
             idempotency_key: idempotencyKey || `pos-ord-${Date.now()}`,
             order: {
-              location_id: cfg.locationId,
+              location_id: locationId,
               metadata: notes ? { notes } : undefined,
               line_items: lines.map((l: Record<string, unknown>) => ({
                 catalog_object_id: l.squareVariationId || l.unitId || undefined,
@@ -418,7 +427,7 @@ Deno.serve(async (req: Request) => {
               idempotency_key: `${idempotencyKey || order.id}-pay-${idx}`,
               source_id: sourceId,
               order_id: order.id,
-              location_id: cfg.locationId,
+              location_id: locationId,
               amount_money: { amount: amt, currency: "AUD" },
               ...(sourceId === "CASH" ? { cash_details: { buyer_supplied_money: { amount: amt, currency: "AUD" } } } : {}),
               ...(sourceId === "EXTERNAL"
