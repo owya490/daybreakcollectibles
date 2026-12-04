@@ -1,7 +1,6 @@
-// Supabase connection. The URL and publishable key are public by design (they only
-// allow what the row-level security in supabase/schema.sql permits), so they can
-// ship in the browser. Override per environment with VITE_SUPABASE_URL and
-// VITE_SUPABASE_PUBLISHABLE_KEY; set VITE_SUPABASE_URL=off to run on this device only.
+// Supabase connection + Square backend helpers.
+// Products, locations, price_history, and settings live in Supabase;
+// units (inventory), holds, checkouts, and transactions are routed to Square (/api/square/*).
 import { createClient } from '@supabase/supabase-js';
 
 const DEFAULT_URL = 'https://kuqqjucpswxhmwqmrdjl.supabase.co';
@@ -17,9 +16,9 @@ export const supabase = enabled
   ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'daybreak-auth' } })
   : null;
 
-// App collection -> table name (orders, transactions, customers, ledger, audit, snapshots & outbox are not stored in Supabase)
+// App collection -> Supabase table name (units, orders & transactions are managed by Square)
 export const TABLES = {
-  products: 'products', units: 'units', locations: 'locations', priceHistory: 'price_history',
+  products: 'products', locations: 'locations', priceHistory: 'price_history',
 };
 export const rowId = (x) => String(x.id ?? x.day);
 
@@ -36,5 +35,57 @@ export async function fetchAll(table) {
 export async function rpc(fn, args) {
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw new Error(error.message || 'Something went wrong. Please try again.');
+  return data;
+}
+
+function squareBase(baseUrl) {
+  return (baseUrl || '/api/square').replace(/\/$/, '');
+}
+
+export async function fetchSquareInventory({ admin = false, baseUrl } = {}) {
+  const res = await fetch(`${squareBase(baseUrl)}/inventory${admin ? '?admin=1' : ''}`);
+  if (res.status === 501) return null; // Square not configured yet
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Could not load Square inventory');
+  }
+  const data = await res.json();
+  return data.units || [];
+}
+
+export async function pushSquareUnits(units, { baseUrl } = {}) {
+  if (!units?.length) return;
+  const res = await fetch(`${squareBase(baseUrl)}/inventory`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'upsert', units }),
+  });
+  if (res.status === 501) return;
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || 'Could not sync units to Square');
+  }
+}
+
+export async function createSquareCheckout(payload, { baseUrl } = {}) {
+  const res = await fetch(`${squareBase(baseUrl)}/checkout`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not start Square checkout');
+  return data;
+}
+
+export async function recordSquareOrder(payload, { baseUrl } = {}) {
+  const res = await fetch(`${squareBase(baseUrl)}/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (res.status === 501) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not record order in Square');
   return data;
 }
