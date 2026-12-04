@@ -9,7 +9,7 @@ Never put the secret or `service_role` key in the site or in this repo.
 
 ## One-time setup
 
-1. **Create the database.** In the Supabase dashboard, open SQL Editor and start a new query. Paste the whole of `schema.sql` and click Run. It is safe to run again after later updates.
+1. **Create the database.** Done on 4 Dec 2026 through the Supabase connector (migrations `daybreak_initial_schema`, `daybreak_tighten_function_grants`, `daybreak_helper_search_path`). To rebuild elsewhere, paste the whole of `schema.sql` into SQL Editor and click Run; it is safe to run again.
 2. **Create your login.** Go to Authentication, Users, Add user, Create new user. Enter your email and a strong password, and tick Auto Confirm User.
 3. **Close sign-ups.** Go to Authentication, Sign In / Providers. Turn off "Allow new users to sign up". Admin accounts are only ever created from the dashboard.
 4. **Claim the owner account.** Open the site at `/admin` and sign in. The first account to sign in becomes the owner admin. Every later account is refused until it is added (below).

@@ -305,3 +305,11 @@ revoke all on function public.claim_first_admin(), public.is_admin(), public.sto
 grant execute on function public.store_snapshot(text), public.reserve_units(text, jsonb, int), public.release_units(text),
   public.check_discount(text, numeric), public.place_order(text, jsonb), public.join_newsletter(text) to anon, authenticated;
 grant execute on function public.is_admin(), public.claim_first_admin() to authenticated;
+-- Supabase grants new functions to anon and authenticated by default; keep the
+-- internal helpers and the admin functions off the public API.
+revoke execute on function public._available(jsonb, text), public._valid_holder(text), public._iso(timestamptz), public._rid(text) from anon, authenticated;
+revoke execute on function public.claim_first_admin(), public.is_admin() from anon;
+alter function public._available(jsonb, text) set search_path = public;
+alter function public._valid_holder(text) set search_path = public;
+alter function public._iso(timestamptz) set search_path = public;
+alter function public._rid(text) set search_path = public;
