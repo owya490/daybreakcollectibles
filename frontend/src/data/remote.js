@@ -25,7 +25,8 @@ export const rowId = (x) => String(x.id ?? x.day);
 
 // Public image bucket (watermarked shop images). Admins upload; anyone can view by URL.
 export const IMAGE_BUCKET = 'shop-images';
-export const IMAGE_BASE = `${url}/storage/v1/object/public/${IMAGE_BUCKET}`;
+// Images are public, so the device-only preview (VITE_SUPABASE_URL=off) still loads them from the live project.
+export const IMAGE_BASE = `${url === 'off' ? DEFAULT_URL : url}/storage/v1/object/public/${IMAGE_BUCKET}`;
 
 /** Upload one image to the public bucket (admin session required). Returns its public URL. */
 export async function uploadImage(path, file) {
