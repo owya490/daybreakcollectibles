@@ -25,6 +25,7 @@ let mode = REMOTE ? 'store' : 'local';
 export const getMode = () => mode;
 let remoteStatus = REMOTE ? 'loading' : 'off';
 export const getRemoteStatus = () => remoteStatus;
+let usingDemoFallback = false;
 
 let state = load();
 
@@ -133,8 +134,9 @@ function diff(prevList, nextList) {
 function push(prev, next) {
   const jobs = [];
   for (const [coll, table] of Object.entries(TABLES)) {
-    const d = diff(prev[coll] || [], next[coll] || []);
-    if (!d) continue;
+    if (prev[coll] === next[coll]) continue;
+    const d = diff((prev[coll] || []).filter((x) => !x?.demo), (next[coll] || []).filter((x) => !x?.demo));
+    if (!d || (!d.upserts.length && !d.deletes.length)) continue;
     for (let i = 0; i < d.upserts.length; i += 500) jobs.push(() => supabase.from(table).upsert(d.upserts.slice(i, i + 500)));
     for (let i = 0; i < d.deletes.length; i += 200) jobs.push(() => supabase.from(table).delete().in('id', d.deletes.slice(i, i + 200)));
   }
@@ -163,9 +165,26 @@ export async function loadAdmin() {
   if (error) throw error;
   const { data: userData } = await supabase.auth.getUser();
   adminEmail = userData?.user?.email || null;
-  const next = { ...emptyState(), ...Object.fromEntries(entries), settings: mergeSettings(setRow?.data) };
+  const remoteData = Object.fromEntries(entries);
+  const useDemo = remoteData.products.length === 0 && remoteData.units.length === 0;
+  const demo = useDemo ? freshState() : null;
+  const remoteLocIds = new Set(remoteData.locations.map(rowId));
+  const next = {
+    ...emptyState(),
+    ...remoteData,
+    ...(useDemo ? {
+      products: demo.products,
+      units: demo.units,
+      locations: [...remoteData.locations, ...demo.locations.filter((l) => !remoteLocIds.has(rowId(l)))],
+      customers: demo.customers,
+      ledger: demo.ledger,
+      transactions: demo.transactions,
+    } : {}),
+    settings: mergeSettings(setRow?.data),
+  };
   for (const k of ['audit', 'orders', 'transactions', 'ledger', 'priceHistory']) next[k].sort((a, b) => String(b.at || b.createdAt || '').localeCompare(String(a.at || a.createdAt || '')));
   next.snapshots.sort((a, b) => String(a.day).localeCompare(String(b.day)));
+  usingDemoFallback = false;
   state = next; mode = 'admin'; remoteStatus = 'ready'; saveError = null;
   if (!setRow) push({ ...next, settings: null }, next); // first run: store default settings
   subscribeLive();
@@ -206,7 +225,16 @@ export async function refreshStore() {
     let holder = null; try { holder = JSON.parse(localStorage.getItem('daybreak-holder') || 'null'); } catch { /* */ }
     const snap = await rpc('store_snapshot', { p_holder: holder });
     if (mode === 'admin') return;
-    state = { ...state, products: snap.products || [], units: snap.units || [], settings: mergeSettings(snap.settings) };
+    const hasRemoteStock = (snap.products?.length || 0) > 0 || (snap.units?.length || 0) > 0;
+    if (hasRemoteStock) {
+      usingDemoFallback = false;
+      state = { ...state, products: snap.products || [], units: snap.units || [], settings: mergeSettings(snap.settings) };
+    } else if (!usingDemoFallback) {
+      usingDemoFallback = true;
+      const merged = mergeSettings(snap.settings);
+      const settings = { ...merged, discounts: merged.discounts?.length ? merged.discounts : SEED_SETTINGS.discounts };
+      state = { ...state, products: SEED_PRODUCTS, units: SEED_UNITS, locations: SEED_LOCATIONS, settings };
+    }
     remoteStatus = 'ready';
   } catch (e) {
     remoteStatus = 'error'; console.warn('Daybreak: could not load the shop', e);
@@ -230,7 +258,7 @@ export async function resumeAdmin() {
 export async function signOutAdmin() {
   if (channel) { supabase.removeChannel(channel); channel = null; }
   await supabase.auth.signOut();
-  mode = 'store'; adminEmail = null; state = emptyState(); notify();
+  mode = 'store'; adminEmail = null; usingDemoFallback = false; state = emptyState(); notify();
   refreshStore();
 }
 /** One-off: copy everything held in this browser (from the preview) into Supabase. */
@@ -328,9 +356,35 @@ export function useListings(opts) {
 // ---------------------------------------------------------------------------
 export const productKey = (p) => [p.type, p.name, p.set, p.number, p.language, p.variant].map((x) => String(x || '').trim().toLowerCase()).join('|');
 
+// If any real (non-demo) unit or child location references a demo location,
+// promote that location and its ancestors so they sync to Supabase and never
+// become dangling references.
+function promoteLocations(locations, startIds) {
+  const needed = new Set();
+  for (const id of startIds) {
+    if (!id) continue;
+    let cur = locations.find((l) => l.id === id);
+    let guard = 0;
+    while (cur && guard++ < 10) {
+      if (cur.demo) needed.add(cur.id);
+      cur = locations.find((l) => l.id === cur.parentId);
+    }
+  }
+  if (!needed.size) return locations;
+  return locations.map((l) => {
+    if (!needed.has(l.id)) return l;
+    const { demo: _demo, ...real } = l;
+    return real;
+  });
+}
+
+function promoteLocationsFor(locations, units) {
+  return promoteLocations(locations, units.filter((u) => !u.demo && u.locationId).map((u) => u.locationId));
+}
+
 export function findDuplicateProduct(s, p) {
   const k = productKey(p);
-  return s.products.find((x) => productKey(x) === k && !x.archived);
+  return s.products.find((x) => productKey(x) === k && !x.archived && !x.demo);
 }
 export function findCert(s, cert) {
   if (!cert) return null;
@@ -368,14 +422,17 @@ export function addInventory({ product, units, reuseProductId }) {
     if (dup) throw new Error(`PSA cert ${u.cert} is already in inventory (${dup.sku}).`);
   }
   let prod = reuseProductId ? productById(s, reuseProductId) : null;
+  if (prod?.demo) prod = null;
   let products = s.products;
   if (!prod) {
-    prod = { id: 'p-' + uid(), images: [], description: '', compatibleGuardIds: [], featured: false, createdAt: now(), ...product };
+    const { demo: _demo, id: _id, ...cleanProduct } = product;
+    prod = { id: 'p-' + uid(), images: [], description: '', compatibleGuardIds: [], featured: false, createdAt: now(), ...cleanProduct };
     products = [prod, ...products];
   }
   const newUnits = units.map((u) => makeUnit(s, prod, u));
+  const locations = promoteLocationsFor(s.locations, newUnits);
   const priceHistory = [...newUnits.filter((u) => u.market).map((u) => ({ id: uid(), unitId: u.id, productId: prod.id, at: now(), ...u.market })), ...s.priceHistory];
-  commit({ ...s, products, units: [...newUnits, ...s.units], priceHistory }, { action: 'inventory.add', entity: 'unit', entityId: newUnits.map((u) => u.sku).join(', '), detail: prod.name });
+  commit({ ...s, products, units: [...newUnits, ...s.units], locations, priceHistory }, { action: 'inventory.add', entity: 'unit', entityId: newUnits.map((u) => u.sku).join(', '), detail: prod.name });
   return { product: prod, units: newUnits };
 }
 
@@ -396,8 +453,9 @@ export function updateUnits(ids, patchOrFn, action = 'unit.update') {
     if (next.qty > 0 && u.status === 'sold' && patch.qty !== undefined) next.status = 'available';
     return next;
   });
+  const locations = promoteLocationsFor(s.locations, units);
   const sample = typeof patchOrFn === 'function' ? 'computed' : Object.keys(patchOrFn).join(', ');
-  commit({ ...s, units }, { action, entity: 'unit', entityId: ids.length === 1 ? (unitById(s, ids[0])?.sku || ids[0]) : `${ids.length} units`, detail: sample });
+  commit({ ...s, units, locations }, { action, entity: 'unit', entityId: ids.length === 1 ? (unitById(s, ids[0])?.sku || ids[0]) : `${ids.length} units`, detail: sample });
 }
 
 export function duplicateUnit(id) {
@@ -414,7 +472,10 @@ export function recordMarketPrice(unitIds, market) {
   const s = state;
   const set = new Set(unitIds);
   const units = s.units.map((u) => (set.has(u.id) ? { ...u, market, updatedAt: now() } : u));
-  const hist = unitIds.map((id) => ({ id: uid(), unitId: id, productId: unitById(s, id)?.productId, at: now(), ...market }));
+  const hist = unitIds.map((id) => {
+    const u = unitById(s, id);
+    return { id: uid(), unitId: id, productId: u?.productId, at: now(), ...(u?.demo ? { demo: true } : {}), ...market };
+  });
   commit({ ...s, units, priceHistory: [...hist, ...s.priceHistory].slice(0, 5000) }, { action: 'pricing.market', entity: 'unit', entityId: `${unitIds.length} units`, detail: `${market.source} ${market.currency} ${market.value}` });
 }
 
@@ -526,18 +587,24 @@ export function recordTransaction(p) {
   const incomingRecs = [];
   for (const inc of incoming) {
     let prod = inc.productId ? productById({ products }, inc.productId) : findDuplicateProduct({ products }, inc.product);
-    if (!prod) { prod = { id: 'p-' + uid(), images: [], description: '', compatibleGuardIds: [], featured: false, createdAt: t, ...inc.product }; products = [prod, ...products]; }
+    if (prod?.demo) prod = null;
+    if (!prod) {
+      const { demo: _demo, id: _id, ...cleanIncProduct } = inc.product || {};
+      prod = { id: 'p-' + uid(), images: [], description: '', compatibleGuardIds: [], featured: false, createdAt: t, ...cleanIncProduct };
+      products = [prod, ...products];
+    }
     if (inc.unit?.cert && findCert({ units }, inc.unit.cert)) throw new Error(`PSA cert ${inc.unit.cert} is already in inventory.`);
     const nu = makeUnit({ ...s, units }, prod, { cost: inc.agreedValue, ask: inc.unit?.ask || 0, published: false, qty: inc.qty, ...inc.unit, acquiredAt: t, market: inc.market || null });
     units = [nu, ...units];
     incomingRecs.push({ productId: prod.id, unitId: nu.id, sku: nu.sku, name: prod.name + (nu.grade ? ` PSA ${nu.grade}` : ''), qty: inc.qty, agreedValue: r2(inc.agreedValue), market: inc.market?.aud ?? null });
   }
+  const locations = promoteLocationsFor(s.locations, units);
   const ledger = [...s.ledger];
   if (creditUsed > 0) ledger.unshift({ id: 'l-' + uid(), customerId, amount: -creditUsed, reason: `Redeemed (${kind} ${channel})`, txId, at: t });
   if (creditIssued > 0) ledger.unshift({ id: 'l-' + uid(), customerId, amount: r2(creditIssued), reason: `Issued (${kind})`, txId, at: t });
   const realKind = kind === 'sale' && incoming.length && outLines.length ? 'trade' : kind;
   const tx = { id: txId, kind: realKind, channel, at: t, customerId, lines: outLines, incoming: incomingRecs, payments: payments.filter((x) => Math.abs(x.amount) > 0.001).map((x) => ({ method: x.method, amount: r2(x.amount) })), creditIssued: r2(creditIssued), notes, idempotencyKey, orderId };
-  commit({ ...s, units, products, ledger, transactions: [tx, ...s.transactions] }, { action: `tx.${realKind}`, entity: 'transaction', entityId: txId, detail: `${channel} merch ${merch} trade-in ${tradeIn}` });
+  commit({ ...s, units, products, locations, ledger, transactions: [tx, ...s.transactions] }, { action: `tx.${realKind}`, entity: 'transaction', entityId: txId, detail: `${channel} merch ${merch} trade-in ${tradeIn}` });
   return tx;
 }
 
@@ -616,7 +683,8 @@ export function updateOrder(id, patch, note) {
 export function addLocation(name, parentId) {
   const s = state;
   const id = 'loc-' + uid();
-  commit({ ...s, locations: [...s.locations, { id, name, parentId: parentId || null }] }, { action: 'location.create', entity: 'location', entityId: id, detail: name });
+  const baseLocations = parentId ? promoteLocations(s.locations, [parentId]) : s.locations;
+  commit({ ...s, locations: [...baseLocations, { id, name, parentId: parentId || null }] }, { action: 'location.create', entity: 'location', entityId: id, detail: name });
   return id;
 }
 export function renameLocation(id, name) {
@@ -670,15 +738,18 @@ export function importBackup(json) {
 export function clearDemoData() {
   const s = state;
   const demoProducts = new Set(s.products.filter((p) => p.demo).map((p) => p.id));
+  const remainingUnits = s.units.filter((u) => !u.demo && !demoProducts.has(u.productId));
+  const promotedLocations = promoteLocationsFor(s.locations, remainingUnits);
   commit({
     ...s,
     products: s.products.filter((p) => !p.demo),
-    units: s.units.filter((u) => !u.demo && !demoProducts.has(u.productId)),
+    units: remainingUnits,
+    locations: promotedLocations.filter((l) => !l.demo),
     customers: s.customers.filter((c) => !c.demo),
     ledger: s.ledger.filter((l) => !l.demo),
     transactions: s.transactions.filter((t) => !t.demo),
     snapshots: [],
-    priceHistory: s.priceHistory.filter((h) => !demoProducts.has(h.productId)),
+    priceHistory: s.priceHistory.filter((h) => !h.demo && !demoProducts.has(h.productId)),
   }, { action: 'demo.clear', entity: 'db', entityId: 'demo' });
 }
 export function resetToDemo() { commit(freshState(), { action: 'demo.reset', entity: 'db', entityId: 'all' }); }
@@ -762,7 +833,7 @@ export function quickSell(unitId, method = 'cash') {
 // ---------------------------------------------------------------------------
 // Shopper actions: local in preview/admin mode, server functions on the live shop
 // ---------------------------------------------------------------------------
-const live = () => REMOTE && mode !== 'admin';
+const live = () => REMOTE && mode !== 'admin' && !usingDemoFallback;
 
 /** Hold stock for a shopper. Returns { ok, until } or { ok: false, errors } (a Promise on the live shop). */
 export function reserve(items, holder, minutes) {

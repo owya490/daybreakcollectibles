@@ -23,7 +23,7 @@ export default function OrderPage() {
   const { orderId } = useParams();
   const order = useDB((s) => s.orders.find((o) => o.id === orderId));
   const biz = useDB((s) => s.settings.business);
-  if (!order) return <div className="wrap"><Empty title="Order not found" action={<Link className="btn" to="/account">Your account</Link>}>Sign in with the email you used to see your orders.</Empty></div>;
+  if (!order) return <div className="wrap"><Empty title="Order not found" action={<Link className="btn" to="/shop">Browse collection</Link>}>Check your confirmation email or contact us if you need help with an order.</Empty></div>;
   return (
     <div className="prose" style={{ maxWidth: 820 }}>
       <span className="badge green"><Icon name="check" size={13} /> Order received</span>
@@ -47,7 +47,7 @@ export default function OrderPage() {
         {order.creditApplied > 0 && <div className="sum-row"><span>Store credit</span><span>−{aud(order.creditApplied)}</span></div>}
         <div className="sum-row total"><span>Total</span><span>{aud(order.total)}</span></div>
       </div>
-      <div className="row" style={{ marginTop: 20 }}><Link to="/account" className="btn secondary">View all orders</Link><Link to="/new-arrivals" className="btn">Keep browsing</Link></div>
+      <div className="row" style={{ marginTop: 20 }}><Link to="/new-arrivals" className="btn">Keep browsing</Link></div>
     </div>
   );
 }

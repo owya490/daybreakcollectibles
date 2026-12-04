@@ -1,8 +1,8 @@
 -- =============================================================================
 -- Daybreak Collectibles: Supabase schema (run once in Supabase > SQL Editor).
 --
--- Each collection the app keeps (products, units, orders ...) is a table of
--- { id, data jsonb }. The admin app reads and writes these directly, guarded by
+-- Each collection the app keeps (products, units, locations, price_history, settings)
+-- is a table of { id, data jsonb }. The admin app reads and writes these directly, guarded by
 -- row-level security that only lets accounts in public.admins through.
 -- Customers never touch the tables: the storefront calls the security-definer
 -- functions at the bottom, which expose published stock only (no cost, sources
@@ -46,8 +46,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['products','units','locations','customers','ledger','transactions',
-                           'orders','audit','price_history','snapshots','outbox','settings'] loop
+  foreach t in array array['products','units','locations','price_history','settings'] loop
     execute format('create table if not exists public.%I (
                       id text primary key,
                       data jsonb not null,
@@ -61,14 +60,13 @@ begin
 end $$;
 
 create index if not exists units_product_idx on public.units ((data->>'productId'));
-create index if not exists customers_email_idx on public.customers (lower(data->>'email'));
 
 -- Live updates for the admin (Realtime respects the policies above).
 do $$
 declare t text;
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['products','units','locations','customers','ledger','transactions','orders','settings'] loop
+    foreach t in array array['products','units','locations','settings'] loop
       if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
         execute format('alter publication supabase_realtime add table public.%I', t);
       end if;
@@ -200,9 +198,9 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Place an online order. Prices, discount and shipping are recalculated here from
--- the database; nothing the browser sends about money is trusted. Orders start as
--- awaiting payment (bank transfer, or a Stripe session the webhook confirms) and
--- the stock stays held for 3 days under the order's ID.
+-- the database; nothing the browser sends about money is trusted. Orders/transactions
+-- are handled externally (Square / Stripe), so this only validates stock, computes
+-- totals, holds the stock on units for 3 days, and returns the order payload.
 create or replace function public.place_order(p_holder text, p_order jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -210,7 +208,7 @@ declare
   items jsonb := '[]'::jsonb; subtotal numeric := 0; disc jsonb; discount numeric := 0;
   ship jsonb; shipping numeric := 0; total numeric;
   cust jsonb := p_order->'customer'; email text := lower(trim(p_order->'customer'->>'email'));
-  cust_id text; order_id text := public._rid('o-'); num text; provider text; ord jsonb; t text := public._iso(now());
+  order_id text := public._rid('o-'); num text; provider text; ord jsonb; t text := public._iso(now());
 begin
   if not public._valid_holder(p_holder) then raise exception 'invalid holder'; end if;
   if email is null or email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or length(email) > 200 then raise exception 'Enter a valid email'; end if;
@@ -247,26 +245,16 @@ begin
                    else coalesce((ship->>'price')::numeric, 0) end;
   total := round(subtotal - discount + shipping, 2);
 
-  -- customer record (matched on email)
-  select id into cust_id from customers where lower(data->>'email') = email limit 1;
-  if cust_id is null then
-    cust_id := public._rid('c-');
-    insert into customers (id, data) values (cust_id, jsonb_build_object(
-      'id', cust_id, 'name', cust->>'name', 'email', email, 'phone', coalesce(cust->>'phone', ''), 'notes', '', 'createdAt', t, 'source', 'online'));
-  end if;
-
-  perform pg_advisory_xact_lock(42002);
-  select 'DB' || (coalesce(max(nullif(regexp_replace(data->>'number', '\D', '', 'g'), '')::int), 1000) + 1) into num from orders;
+  num := 'DB-' || upper(substr(order_id, 3, 6));
 
   ord := jsonb_build_object(
-    'id', order_id, 'number', num, 'customerId', cust_id, 'customer', cust || jsonb_build_object('email', email),
+    'id', order_id, 'number', num, 'customerId', null, 'customer', cust || jsonb_build_object('email', email),
     'items', items, 'shippingMethod', ship->>'name', 'shipping', shipping,
     'discountCode', case when discount > 0 then disc->>'code' end, 'discount', discount, 'creditApplied', 0, 'total', total,
     'status', 'awaiting_payment', 'payment', jsonb_build_object('provider', provider, 'status', 'pending', 'reference', null),
     'tracking', null, 'txId', null, 'createdAt', t,
     'history', jsonb_build_array(jsonb_build_object('at', t, 'status', 'awaiting_payment',
       'note', case when provider = 'stripe' then 'Awaiting card payment' else 'Awaiting bank transfer' end)));
-  insert into orders (id, data) values (order_id, ord);
 
   -- move the shopper's hold onto the order for 3 days
   update units set
@@ -278,9 +266,6 @@ begin
     updated_at = now()
   where data->'reservations' @> jsonb_build_array(jsonb_build_object('holder', p_holder));
 
-  insert into audit (id, data) values (public._rid('a-'), jsonb_build_object(
-    'id', public._rid('a-'), 'at', t, 'actor', 'storefront', 'action', 'order.create', 'entity', 'order', 'entityId', num,
-    'detail', format('awaiting_payment %s', total)));
   return ord;
 end $$;
 

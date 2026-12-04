@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useDB, reserve, release, createOrder, creditBalance, getState, checkDiscount, REMOTE } from '../data/db.js';
+import { useDB, reserve, release, createOrder, checkDiscount, hasDemoData, REMOTE } from '../data/db.js';
 import { ProductImage, Field, Empty, useToast } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { useShop } from './shop.jsx';
@@ -14,16 +14,21 @@ export default function Checkout() {
   const toast = useToast();
   const nav = useNavigate();
   const settings = s.settings;
-  const [form, setForm] = useState({ name: shop.session?.name || '', email: shop.session?.email || '', phone: '', line1: '', line2: '', suburb: '', state: 'NSW', postcode: '', notes: '' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', line1: '', line2: '', suburb: '', state: 'NSW', postcode: '', notes: '' });
   const [shipId, setShipId] = useState(settings.shipping.find((x) => x.active)?.id);
   const [code, setCode] = useState('');
   const [applied, setApplied] = useState(null);
-  const [useCredit, setUseCredit] = useState(false);
-  const [pay, setPay] = useState(() => (REMOTE && !getState().settings.integrations.stripePublishableKey ? 'bank' : 'card'));
+  const isLiveStore = REMOTE && !hasDemoData(s);
+  const stripeReady = !!(settings.integrations.stripePublishableKey && settings.integrations.checkoutApiUrl);
+  const [pay, setPay] = useState(() => (isLiveStore && !stripeReady ? 'bank' : 'card'));
   const [hold, setHold] = useState(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
   const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    if (isLiveStore && !stripeReady && pay === 'card') setPay('bank');
+  }, [isLiveStore, stripeReady, pay]);
 
   // Reserve stock while the customer is checking out (prevents double-selling one-off cards).
   const key = shop.lines.map((l) => `${l.unitId}:${l.qty}`).join(',');
@@ -43,13 +48,10 @@ export default function Checkout() {
     return r2(applied.type === 'percent' ? subtotal * applied.value / 100 : Math.min(applied.value, subtotal));
   }, [applied, subtotal]);
   const shipping = ship ? (ship.freeOver && subtotal - discount >= ship.freeOver ? 0 : ship.price) : 0;
-  const customer = shop.session && s.customers.find((c) => c.email?.toLowerCase() === shop.session.email.toLowerCase());
-  const balance = customer ? creditBalance(s, customer.id) : 0;
   const merchAfterDiscount = r2(subtotal - discount);
-  const creditApplied = useCredit ? r2(Math.min(balance, merchAfterDiscount)) : 0;
-  const total = r2(merchAfterDiscount + shipping - creditApplied);
+  const creditApplied = 0;
+  const total = r2(merchAfterDiscount + shipping);
   const remaining = hold?.until ? Math.max(0, Math.floor((new Date(hold.until).getTime() - now) / 1000)) : 0;
-  const stripeReady = !!(settings.integrations.stripePublishableKey && settings.integrations.checkoutApiUrl);
 
   if (!shop.lines.length) return <div className="wrap"><Empty title="Your bag is empty" action={<Link to="/new-arrivals" className="btn">See new arrivals</Link>}>Add something special first.</Empty></div>;
 
@@ -86,7 +88,7 @@ export default function Checkout() {
     try {
       const items = shop.lines.map((l) => ({ unitId: l.unitId, productId: l.product.id, name: l.product.name + (l.unit.grade ? ` PSA ${l.unit.grade}` : ''), sku: l.unit.sku, qty: l.qty, price: l.price, image: l.product.images?.[0]?.url || null }));
       const base = { items, customer: { ...form }, shippingMethod: ship?.name, shipping, discountCode: applied?.code || null, discount, creditApplied, total, holder: shop.holder };
-      if (REMOTE && pay === 'card' && !stripeReady) throw new Error('Card payments are not available yet. Choose bank transfer.');
+      if (isLiveStore && pay === 'card' && !stripeReady) throw new Error('Card payments are not available yet. Choose bank transfer.');
       if (pay === 'card' && stripeReady) {
         // Production path: server creates a Stripe Checkout Session; webhook marks the order paid.
         const order = await createOrder({ ...base, payment: { provider: 'stripe', status: 'pending' } });
@@ -101,7 +103,6 @@ export default function Checkout() {
         ? { provider: 'bank_transfer', status: 'pending', reference: null }
         : { provider: 'demo', status: 'paid', reference: 'DEMO-' + Date.now().toString(36).toUpperCase(), note: 'Simulated card payment (Stripe not configured)' };
       const order = await createOrder({ ...base, payment });
-      if (!shop.session) shop.setSession({ email: form.email, name: form.name });
       shop.clear();
       nav(`/order/${order.id}`);
     } catch (e) {
@@ -121,7 +122,6 @@ export default function Checkout() {
         <div className="stack" style={{ gap: 16 }}>
           <div className="panel">
             <h3>Contact</h3>
-            {!shop.session && <p className="small muted" style={{ marginBottom: 10 }}>Checking out as a guest. <Link to="/account" style={{ color: 'var(--indigo)', fontWeight: 600 }}>Sign in</Link> to use store credit.</p>}
             <div className="grid-2 collapse">
               <Field label="Full name" error={errors.name}><input className="input" value={form.name} onChange={set('name')} autoComplete="name" /></Field>
               <Field label="Email" error={errors.email}><input className="input" type="email" value={form.email} onChange={set('email')} autoComplete="email" /></Field>
@@ -159,7 +159,7 @@ export default function Checkout() {
           <div className="panel">
             <h3>Payment</h3>
             <div className="stack" style={{ gap: 8 }}>
-              {(!REMOTE || stripeReady) && <label className={cls('radio-card', pay === 'card' && 'on')}>
+              {(!isLiveStore || stripeReady) && <label className={cls('radio-card', pay === 'card' && 'on')}>
                 <input type="radio" checked={pay === 'card'} onChange={() => setPay('card')} />
                 <div className="grow"><b>Card, Apple Pay or Google Pay</b><div className="tiny muted">{stripeReady ? 'Secure payment via Stripe. You will be redirected.' : 'Stripe is not connected yet. This preview simulates a successful payment.'}</div></div>
                 <Icon name="credit" />
@@ -170,7 +170,7 @@ export default function Checkout() {
                 <Icon name="dollar" />
               </label>
             </div>
-            {!REMOTE && !stripeReady && pay === 'card' && <div className="notice warn" style={{ marginTop: 12 }}>Demo mode: no real charge is made. Connect Stripe in Admin › API Integrations to take live payments.</div>}
+            {!isLiveStore && !stripeReady && pay === 'card' && <div className="notice warn" style={{ marginTop: 12 }}>Demo mode: no real charge is made. Connect Stripe in Admin › API Integrations to take live payments.</div>}
           </div>
         </div>
 
@@ -187,9 +187,6 @@ export default function Checkout() {
             <input className="input" placeholder="Discount code" value={code} onChange={(e) => setCode(e.target.value)} aria-label="Discount code" />
             <button className="btn secondary" onClick={applyCode}>Apply</button>
           </div>
-          {customer && balance > 0 && (
-            <label className="check" style={{ marginTop: 12 }}><input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} /> Use store credit ({aud(balance)} available)</label>
-          )}
           <div style={{ marginTop: 14 }}>
             <div className="sum-row"><span>Subtotal</span><span>{aud(subtotal)}</span></div>
             {discount > 0 && <div className="sum-row" style={{ color: 'var(--green)' }}><span>Discount ({applied.code})</span><span>−{aud(discount)}</span></div>}
