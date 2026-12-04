@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useDB, reserve, release, createOrder, creditBalance, getState } from '../data/db.js';
+import { useDB, reserve, release, createOrder, creditBalance, getState, checkDiscount, REMOTE } from '../data/db.js';
 import { ProductImage, Field, Empty, useToast } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { useShop } from './shop.jsx';
@@ -19,7 +19,7 @@ export default function Checkout() {
   const [code, setCode] = useState('');
   const [applied, setApplied] = useState(null);
   const [useCredit, setUseCredit] = useState(false);
-  const [pay, setPay] = useState('card');
+  const [pay, setPay] = useState(() => (REMOTE && !getState().settings.integrations.stripePublishableKey ? 'bank' : 'card'));
   const [hold, setHold] = useState(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
@@ -29,8 +29,7 @@ export default function Checkout() {
   const key = shop.lines.map((l) => `${l.unitId}:${l.qty}`).join(',');
   useEffect(() => {
     if (!shop.lines.length) return;
-    const r = reserve(shop.lines.map((l) => ({ unitId: l.unitId, qty: l.qty })), shop.holder);
-    setHold(r);
+    Promise.resolve(reserve(shop.lines.map((l) => ({ unitId: l.unitId, qty: l.qty })), shop.holder)).then(setHold);
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [key]);
@@ -55,8 +54,8 @@ export default function Checkout() {
   if (!shop.lines.length) return <div className="wrap"><Empty title="Your bag is empty" action={<Link to="/new-arrivals" className="btn">See new arrivals</Link>}>Add something special first.</Empty></div>;
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const applyCode = () => {
-    const d = settings.discounts.find((x) => x.active && x.code.toUpperCase() === code.trim().toUpperCase());
+  const applyCode = async () => {
+    const d = await checkDiscount(code, subtotal);
     if (!d) return toast('That code is not valid', 'err');
     if (d.minSpend && subtotal < d.minSpend) return toast(`Spend ${aud(d.minSpend)} to use ${d.code}`, 'err');
     setApplied(d); toast(`${d.code} applied`);
@@ -79,7 +78,7 @@ export default function Checkout() {
     if (!validate()) return toast('Check the highlighted fields', 'err');
     if (shop.lines.some((l) => l.problem)) return toast('Some items are no longer available', 'err');
     if (remaining <= 0) {
-      const r = reserve(shop.lines.map((l) => ({ unitId: l.unitId, qty: l.qty })), shop.holder);
+      const r = await reserve(shop.lines.map((l) => ({ unitId: l.unitId, qty: l.qty })), shop.holder);
       if (!r.ok) return toast(r.errors[0].message, 'err');
       setHold(r);
     }
@@ -87,9 +86,10 @@ export default function Checkout() {
     try {
       const items = shop.lines.map((l) => ({ unitId: l.unitId, productId: l.product.id, name: l.product.name + (l.unit.grade ? ` PSA ${l.unit.grade}` : ''), sku: l.unit.sku, qty: l.qty, price: l.price, image: l.product.images?.[0]?.url || null }));
       const base = { items, customer: { ...form }, shippingMethod: ship?.name, shipping, discountCode: applied?.code || null, discount, creditApplied, total, holder: shop.holder };
+      if (REMOTE && pay === 'card' && !stripeReady) throw new Error('Card payments are not available yet. Choose bank transfer.');
       if (pay === 'card' && stripeReady) {
         // Production path: server creates a Stripe Checkout Session; webhook marks the order paid.
-        const order = createOrder({ ...base, payment: { provider: 'stripe', status: 'pending' } });
+        const order = await createOrder({ ...base, payment: { provider: 'stripe', status: 'pending' } });
         const res = await fetch(settings.integrations.checkoutApiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order.id, number: order.number, email: form.email, items, shipping, discount, creditApplied, currency: 'aud', successUrl: `${location.origin}/order/${order.id}`, cancelUrl: `${location.origin}/checkout` }) });
         if (!res.ok) throw new Error('Could not start card payment. Your items are held; try again or choose bank transfer.');
         const { url } = await res.json();
@@ -100,7 +100,7 @@ export default function Checkout() {
       const payment = pay === 'bank'
         ? { provider: 'bank_transfer', status: 'pending', reference: null }
         : { provider: 'demo', status: 'paid', reference: 'DEMO-' + Date.now().toString(36).toUpperCase(), note: 'Simulated card payment (Stripe not configured)' };
-      const order = createOrder({ ...base, payment });
+      const order = await createOrder({ ...base, payment });
       if (!shop.session) shop.setSession({ email: form.email, name: form.name });
       shop.clear();
       nav(`/order/${order.id}`);
@@ -159,18 +159,18 @@ export default function Checkout() {
           <div className="panel">
             <h3>Payment</h3>
             <div className="stack" style={{ gap: 8 }}>
-              <label className={cls('radio-card', pay === 'card' && 'on')}>
+              {(!REMOTE || stripeReady) && <label className={cls('radio-card', pay === 'card' && 'on')}>
                 <input type="radio" checked={pay === 'card'} onChange={() => setPay('card')} />
                 <div className="grow"><b>Card, Apple Pay or Google Pay</b><div className="tiny muted">{stripeReady ? 'Secure payment via Stripe. You will be redirected.' : 'Stripe is not connected yet. This preview simulates a successful payment.'}</div></div>
                 <Icon name="credit" />
-              </label>
+              </label>}
               <label className={cls('radio-card', pay === 'bank' && 'on')}>
                 <input type="radio" checked={pay === 'bank'} onChange={() => setPay('bank')} />
                 <div className="grow"><b>Bank transfer (PayID / BSB)</b><div className="tiny muted">Items are held for 3 days. Details are emailed with your order number.</div></div>
                 <Icon name="dollar" />
               </label>
             </div>
-            {!stripeReady && pay === 'card' && <div className="notice warn" style={{ marginTop: 12 }}>Demo mode: no real charge is made. Connect Stripe in Admin › API Integrations to take live payments.</div>}
+            {!REMOTE && !stripeReady && pay === 'card' && <div className="notice warn" style={{ marginTop: 12 }}>Demo mode: no real charge is made. Connect Stripe in Admin › API Integrations to take live payments.</div>}
           </div>
         </div>
 

@@ -128,7 +128,7 @@ function Footer() {
           <div>
             <h6>New arrivals, first</h6>
             <p style={{ fontSize: 14, color: 'rgba(242,232,206,0.8)', maxWidth: 340 }}>Occasional letters when notable pieces arrive. Nothing more.</p>
-            <form className="news" onSubmit={(e) => { e.preventDefault(); if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter a valid email', 'err'); addNewsletter(email); setEmail(''); toast('Thank you. You are on the list.'); }}>
+            <form className="news" onSubmit={(e) => { e.preventDefault(); if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter a valid email', 'err'); Promise.resolve(addNewsletter(email)).catch(() => {}); setEmail(''); toast('Thank you. You are on the list.'); }}>
               <input className="input" type="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Newsletter email" />
               <button className="btn outline-cream sm">Join</button>
             </form>

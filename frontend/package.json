@@ -12,6 +12,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "jsbarcode": "^3.12.3",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",

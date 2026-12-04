@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDB, updateSettings, exportBackup, importBackup, clearDemoData, resetToDemo, hasDemoData } from '../data/db.js';
+import { useDB, updateSettings, exportBackup, importBackup, clearDemoData, resetToDemo, hasDemoData, REMOTE, uploadLocalData } from '../data/db.js';
 import { Field, useToast, useConfirm, MoneyInput, QR } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { LogoMark } from '../components/Logo.jsx';
@@ -82,20 +82,28 @@ export default function Settings() {
           <label className="check"><input type="checkbox" checked={st.allowNegativeCredit} onChange={(e) => set({ allowNegativeCredit: e.target.checked })} />Allow negative store credit balances (not recommended)</label>
         </div>
 
+        {REMOTE ? (
+        <div className="panel span-6 stack">
+          <h3>Admin accounts</h3>
+          <p className="small muted">You sign in with your Supabase account. To add another admin, create their login in Supabase (Authentication, Add user) and add them with the SQL in supabase/README.md. Change your password from the Supabase dashboard.</p>
+        </div>
+        ) : (
         <div className="panel span-6 stack">
           <h3>Admin passcode</h3>
           <div className="row"><input className="input" type="password" placeholder="New passcode (6+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /><button className="btn" disabled={pw.length < 6} onClick={async () => { set({ adminPassHash: await sha256(pw) }); setPw(''); toast('Passcode changed'); }}>Change</button></div>
           <p className="tiny muted">This build protects the admin on this device. A live deployment should use Supabase Auth with an admin role enforced by row-level security, so nothing private is ever sent to customers' browsers.</p>
         </div>
+        )}
 
         <div className="panel span-12 stack">
           <h3>Your data</h3>
-          <p className="small muted">Everything currently lives in this browser and syncs instantly between open tabs. Export a backup regularly, and before clearing browser data. {s.audit.length} audit entries recorded.</p>
+          <p className="small muted">{REMOTE ? 'Everything is stored in the shared Supabase database and updates live on every signed-in device. Export a backup now and then for your own records.' : 'Everything currently lives in this browser and syncs instantly between open tabs. Export a backup regularly, and before clearing browser data.'} {s.audit.length} audit entries recorded.</p>
           <div className="row wrap">
             <button className="btn" onClick={() => download(`daybreak-backup-${new Date().toISOString().slice(0, 10)}.json`, exportBackup(), 'application/json')}><Icon name="download" size={16} />Export full backup</button>
             <label className="btn secondary"><Icon name="upload" size={16} />Restore backup<input type="file" accept="application/json" hidden onChange={async (e) => { const f = e.target.files[0]; if (!f) return; if (await confirm({ title: 'Restore this backup?', body: 'This replaces all current data on this device.', ok: 'Restore', danger: true })) { try { importBackup(await f.text()); toast('Backup restored'); } catch (err) { toast(err.message, 'err'); } } e.target.value = ''; }} /></label>
             {hasDemoData(s) && <button className="btn danger" onClick={async () => { if (await confirm({ title: 'Remove all sample data?', body: 'Deletes the demonstration products, customers and transactions. Anything you added yourself is kept.', ok: 'Remove sample data', danger: true })) { clearDemoData(); toast('Sample data removed'); } }}>Remove sample data</button>}
-            <button className="btn ghost" onClick={async () => { if (await confirm({ title: 'Reset to the demo?', body: 'Erases ALL data on this device and reloads the sample inventory. Export a backup first if you need it.', ok: 'Erase and reset', danger: true })) { resetToDemo(); toast('Reset to demo data'); } }}>Reset to demo</button>
+            {REMOTE && (() => { try { return !!localStorage.getItem('daybreak-db-v1'); } catch { return false; } })() && <button className="btn secondary" onClick={async () => { if (await confirm({ title: 'Copy this device\'s preview data?', body: 'Adds the products, stock, customers and sales saved in this browser from the preview to the shared database. Sample records are left out, and nothing already there is changed.', ok: 'Copy to database' })) { try { const c = await uploadLocalData(); toast(`Copied ${c.products} products, ${c.units} stock records, ${c.customers} customers`); } catch (err) { toast(err.message, 'err'); } } }}><Icon name="upload" size={16} />Copy preview data from this device</button>}
+            {!REMOTE && <button className="btn ghost" onClick={async () => { if (await confirm({ title: 'Reset to the demo?', body: 'Erases ALL data on this device and reloads the sample inventory. Export a backup first if you need it.', ok: 'Erase and reset', danger: true })) { resetToDemo(); toast('Reset to demo data'); } }}>Reset to demo</button>}
           </div>
           <details><summary className="small" style={{ cursor: 'pointer', fontWeight: 600 }}>Recent audit log</summary>
             <table className="t" style={{ marginTop: 8 }}><tbody>{s.audit.slice(0, 40).map((a) => <tr key={a.id}><td className="small">{fmtDate(a.at, true)}</td><td className="small">{a.action}</td><td className="small">{a.entityId}</td><td className="small muted">{a.detail}</td></tr>)}</tbody></table>
