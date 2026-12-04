@@ -93,13 +93,15 @@ export const useConfirm = () => useContext(ConfirmCtx);
 /** Shows the product's real image, or a clearly labelled placeholder. Never a substitute image. */
 export function ProductImage({ product, index = 0, className, square, slab, alt, note, compact }) {
   const img = product?.images?.[index];
+  // Grids and thumbnails load the small version when there is one (saves bandwidth).
+  const src = compact && img?.thumb ? img.thumb : img?.url;
   const [broken, setBroken] = useState(false);
-  useEffect(() => setBroken(false), [img?.url]);
+  useEffect(() => setBroken(false), [src]);
   const shape = square ? 'square' : slab ? 'slab' : '';
   return (
     <div className={cls('pimg', shape, className)}>
-      {img?.url && !broken ? (
-        <img src={img.url} alt={alt || product?.name || ''} loading="lazy" decoding="async" onError={() => setBroken(true)} referrerPolicy="no-referrer" />
+      {src && !broken ? (
+        <img src={src} alt={alt || product?.name || ''} loading="lazy" decoding="async" onError={() => setBroken(true)} referrerPolicy="no-referrer" />
       ) : (
         <div className="placeholder">
           <img className="ph-crest" src={BRAND.crest} alt="" aria-hidden="true" />

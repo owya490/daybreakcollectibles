@@ -15,11 +15,12 @@ clean transparent images. Run on demand after each new order.
 | 4c. Corner signature | `python3 remove_signature.py cut/*.png` | black "Cardhouse" signature removed where a design has one |
 | 5. Label fix | `python3 label_fix.py cut/NNN.png cut/NNN.png` when the PSA label reads "CARDHOUSE STUDIO chs" | neutral "CARD ARTISAN ca" line |
 | 6. Identify cards | add new image numbers to `catalog_map.py` (`CARDS`) | design key, card name, set (`?` = confirm) |
-| 7. Catalogue | `python3 make_catalog.py stock.json catalog.json` | grouped designs + `web/<key>--<border>.webp` (640 px) |
+| 7. Catalogue | `python3 make_catalog.py stock.json catalog.json` | grouped designs |
+| 7b. Shop images | `python3 export_web.py catalog.json --cut cut --out upload` | Daybreak watermark applied; `name.webp` (640 px) and `name.thumb.webp` (360 px) |
 | 8. Batch | `python3 build_batch.py catalog.json stock.json batch.json --batch taobao-YYYY-MM-DD` | admin import file |
 | 9. Import | Admin → Art Guards → Import Taobao batch | drafts, hidden until published |
 
-Copy `web/*.webp` to `frontend/public/guards/` and the batch to `frontend/imports/` before deploying.
+Upload the `upload/` folder with Admin → Art Guards → **Upload images** (Supabase Storage, bucket `shop-images`, folder `guards/full` and `guards/thumb`), then **Import Taobao batch**. Images are not stored in the repo. Archive the clean, unwatermarked PNG masters in Google Drive under Daybreak → Daybreak Collectibles Website.
 
 ## Which orders are real stock
 
@@ -47,3 +48,7 @@ Cost $18 AUD, ask $50 AUD (`--cost`, `--ask`). PSA slabs only. Main photo only.
 
 - Photos with a "CARD NOT INCLUDE" stamp across the art are kept and flagged (`STAMPED` in `make_catalog.py`).
 - The white script watermark is measured, not guessed: `watermark_cardhouse.npz` holds its opacity tile and repeat lattice, built from 138 photos. If the shop changes its watermark, `dewatermark.py` reports "watermark not found"; re-measure with `python3 dewatermark.py --build raw` on 30 or more new photos.
+
+## Watermark
+
+`daybreak_watermark.py` tiles the Daybreak crest and wordmark at 35 degrees in white at 34% opacity, with a faint dark edge so it shows on light art. Settings are at the top of the file. Only the shop images are watermarked; the masters in Drive stay clean.

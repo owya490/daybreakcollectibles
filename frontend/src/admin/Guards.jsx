@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useDB, updateUnits, updateProduct, importGuardBatch, quickSell } from '../data/db.js';
+import { useDB, updateUnits, updateProduct, importGuardBatch, quickSell, REMOTE } from '../data/db.js';
+import { uploadImage } from '../data/remote.js';
 import { ProductImage, Modal, useToast, useConfirm, Field, Empty, Seg } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import UnitEditor from './UnitEditor.jsx';
@@ -16,6 +17,24 @@ export default function Guards() {
   const [view, setView] = useState('all');
   const [q, setQ] = useState('');
   const fileRef = useRef(null);
+  const imgRef = useRef(null);
+  const [uploading, setUploading] = useState(null);
+  // Watermarked images from the import tools: name.webp (product page) and name.thumb.webp (grid).
+  const onImages = async (files) => {
+    const list = [...files].filter((f) => /\.webp$/i.test(f.name));
+    if (!list.length) return toast('Choose the .webp files from the upload folder', 'err');
+    let done = 0;
+    try {
+      for (const f of list) {
+        const thumb = /\.thumb\.webp$/i.test(f.name);
+        const name = f.name.replace(/\.thumb\.webp$/i, '.webp').toLowerCase();
+        await uploadImage(`guards/${thumb ? 'thumb' : 'full'}/${name}`, f);
+        setUploading(`${++done} of ${list.length}`);
+      }
+      toast(`Uploaded ${done} images`);
+    } catch (e) { toast(`Stopped after ${done}: ${e.message}`, 'err'); }
+    setUploading(null);
+  };
   const guards = useMemo(() => s.products.filter((p) => p.type === 'guard' && !p.archived)
     .map((p) => ({ p, units: s.units.filter((u) => u.productId === p.id && u.status !== 'archived').sort((a, b) => String(a.variant).localeCompare(String(b.variant))) }))
     .filter(({ units }) => units.length), [s]);
@@ -40,6 +59,8 @@ export default function Guards() {
       <div className="page-head"><div><h1>Extended Art Guards</h1><p>{guards.length} designs · {totals.qty} in stock · {aud(totals.value)} at asking · {aud(totals.cost)} cost</p></div>
         <div className="row wrap">
           {Object.keys(stock).length > 0 && <button className="btn" onClick={() => { Object.entries(stock).forEach(([id, v]) => updateUnits([id], { qty: num(v), status: num(v) > 0 ? 'available' : 'sold' }, 'guards.stock')); setStock({}); toast('Stock levels saved'); }}>Save stock levels</button>}
+          {REMOTE && <button className="btn secondary" disabled={!!uploading} onClick={() => imgRef.current?.click()}><Icon name="upload" size={16} />{uploading ? `Uploading ${uploading}` : 'Upload images'}</button>}
+          <input ref={imgRef} type="file" accept="image/webp" multiple hidden onChange={(e) => { const f = e.target.files; onImages(f).finally(() => { e.target.value = ''; }); }} />
           <button className="btn" onClick={() => fileRef.current?.click()}><Icon name="upload" size={16} />Import Taobao batch</button>
           <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) onImport(f); }} />
           <Link to="/admin/inventory/new?type=guard" className="btn secondary"><Icon name="plus" size={16} />New design</Link>
