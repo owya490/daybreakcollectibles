@@ -39,12 +39,25 @@ export async function rpc(fn, args) {
 }
 
 function squareBase(baseUrl) {
-  return (baseUrl || '/api/square').replace(/\/$/, '');
+  if (baseUrl) return baseUrl.replace(/\/$/, '');
+  return supabase ? `${url.replace(/\/$/, '')}/functions/v1/square` : '/api/square';
+}
+
+async function squareHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  if (key) headers.apikey = key;
+  if (supabase) {
+    const { data } = await supabase.auth.getSession();
+    if (data?.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
+  }
+  return headers;
 }
 
 export async function fetchSquareInventory({ admin = false, baseUrl } = {}) {
-  const res = await fetch(`${squareBase(baseUrl)}/inventory${admin ? '?admin=1' : ''}`);
-  if (res.status === 501) return null; // Square not configured yet
+  const res = await fetch(`${squareBase(baseUrl)}/inventory${admin ? '?admin=1' : ''}`, {
+    headers: await squareHeaders(),
+  });
+  if (res.status === 501) return null; // Square secrets not configured yet
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || 'Could not load Square inventory');
@@ -57,7 +70,7 @@ export async function pushSquareUnits(units, { baseUrl } = {}) {
   if (!units?.length) return;
   const res = await fetch(`${squareBase(baseUrl)}/inventory`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await squareHeaders(),
     body: JSON.stringify({ action: 'upsert', units }),
   });
   if (res.status === 501) return;
@@ -70,7 +83,7 @@ export async function pushSquareUnits(units, { baseUrl } = {}) {
 export async function createSquareCheckout(payload, { baseUrl } = {}) {
   const res = await fetch(`${squareBase(baseUrl)}/checkout`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await squareHeaders(),
     body: JSON.stringify(payload),
   });
   const data = await res.json().catch(() => ({}));
@@ -81,7 +94,7 @@ export async function createSquareCheckout(payload, { baseUrl } = {}) {
 export async function recordSquareOrder(payload, { baseUrl } = {}) {
   const res = await fetch(`${squareBase(baseUrl)}/orders`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await squareHeaders(),
     body: JSON.stringify(payload),
   });
   if (res.status === 501) return null;
