@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDB, productById, updateProduct, updateUnits, duplicateUnit, locationPath, getState } from '../data/db.js';
+import { useDB, productById, updateProduct, updateUnits, duplicateUnit, getState } from '../data/db.js';
 import { Modal, useToast, useConfirm, QR, Barcode, Field } from '../components/ui.jsx';
 import { ProductFields, UnitFields, ImageManager, MarketBadge } from './common.jsx';
 import { aud, fmtDate, num, TYPE_LABEL, timeAgo, money } from '../lib/util.js';
@@ -43,7 +43,7 @@ export default function UnitEditor({ unitId, onClose }) {
             {siblings.length > 0 && <p className="tiny muted">Catalogue edits apply to {siblings.length} other cop{siblings.length === 1 ? 'y' : 'ies'} of this product.</p>}
           </div>
           <div className="stack"><div className="upper muted">This physical copy</div><UnitFields type={product.type} u={u} set={setU} />
-            <div className="row" style={{ gap: 14 }}><QR value={storefrontUrl(unit.id)} size={72} /><div className="small"><div className="muted">Storefront QR · SKU barcode</div><Barcode value={unit.sku} height={26} /><div className="tiny muted">{locationPath(s, unit.locationId)}</div></div></div>
+            <div className="row" style={{ gap: 14 }}><QR value={storefrontUrl(unit.id)} size={72} /><div className="small"><div className="muted">Storefront QR · SKU barcode</div><Barcode value={unit.sku} height={26} /></div></div>
           </div>
         </div>
       )}

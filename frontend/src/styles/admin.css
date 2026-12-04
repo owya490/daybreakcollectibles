@@ -100,20 +100,6 @@
 .online-dot.off { background: #f59e0b; }
 @media (max-width: 1000px) { .pos { grid-template-columns: 1fr; } .pos-cart { position: static; } }
 
-/* Trade calculator */
-.trade { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.trade-summary { background: var(--indigo); color: #fff; border-radius: var(--r); padding: 18px; margin-top: 14px; }
-.trade-summary .big { font-size: 32px; font-weight: 400; font-family: var(--serif); font-variant-numeric: tabular-nums; }
-.trade-summary .row { justify-content: space-between; }
-@media (max-width: 900px) { .trade { grid-template-columns: 1fr; } }
-
-/* Locations tree */
-.tree { display: flex; flex-direction: column; gap: 2px; }
-.tree .node { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--r); cursor: pointer; }
-.tree .node:hover { background: var(--indigo-50); }
-.tree .node.on { background: var(--indigo); color: #fff; }
-.tree .node .n { margin-left: auto; font-size: 12px; opacity: 0.7; }
-
 /* Integrations */
 .int-card { border: 1px solid var(--line); border-radius: var(--r); background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
 .int-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
@@ -140,14 +126,14 @@
   .bulkbar { top: 60px; }
   .mobile-tabbar { display: grid !important; }
 }
-.mobile-tabbar { display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; grid-template-columns: repeat(5, 1fr); background: var(--paper); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.mobile-tabbar { display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; grid-template-columns: repeat(4, 1fr); background: var(--paper); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 .mobile-tabbar a { height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10.5px; font-weight: 600; color: var(--ink-3); }
 .mobile-tabbar a.active { color: var(--indigo); }
 .mobile-tabbar a.scan { color: #fff; }
 .mobile-tabbar a.scan span.ic { width: 46px; height: 46px; border-radius: 50%; background: var(--red); display: grid; place-items: center; margin-top: -18px; box-shadow: 0 6px 16px rgba(179, 32, 42, 0.35); }
 
 /* ==========================================================================
-   Print: labels, invoices, PDF exports
+   Print: invoices, PDF exports
    ========================================================================== */
 .print-only { display: none; }
 @media print {
@@ -156,31 +142,6 @@
   .print-area { position: absolute; left: 0; top: 0; width: 100%; display: block !important; }
   .no-print { display: none !important; }
 }
-.label-sheet { width: 4in; height: 6in; background: #fff; display: grid; gap: 0.06in; padding: 0.1in; color: #000; page-break-after: always; break-after: page; overflow: hidden; border: 1px dashed #bbb; }
-.label-sheet.tags-2x4 { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 1fr); }
-.label-sheet.tags-2x3 { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 1fr); }
-.label-sheet.single { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-.label-sheet.slab-strips { grid-template-columns: 1fr; grid-template-rows: repeat(6, 1fr); }
-.ltag { border: 1px solid #000; border-radius: 0.06in; padding: 0.06in 0.08in; display: flex; flex-direction: column; overflow: hidden; font-family: var(--sans); position: relative; }
-.ltag .lname { font-weight: 700; font-size: 8.5pt; line-height: 1.1; max-height: 2.3em; overflow: hidden; }
-.ltag .lmeta { font-size: 6.5pt; line-height: 1.2; margin-top: 1px; }
-.ltag .lprice { font-size: 17pt; font-weight: 800; margin-top: auto; line-height: 1; }
-.ltag .lgrade { position: absolute; right: 0.06in; top: 0.06in; border: 1.5px solid #000; border-radius: 3px; font-size: 7pt; font-weight: 800; padding: 0 3px; }
-.ltag .lbottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 4px; margin-top: 2px; }
-.ltag .lbottom img { width: 0.6in; height: 0.6in; }
-.ltag .lsku { font-size: 6pt; font-family: monospace; }
-.ltag .lbar { height: 0.22in; max-width: 100%; }
-.label-sheet.single .ltag .lname { font-size: 18pt; max-height: none; }
-.label-sheet.single .ltag .lmeta { font-size: 11pt; }
-.label-sheet.single .ltag .lprice { font-size: 48pt; }
-.label-sheet.single .ltag .lbottom img { width: 1.4in; height: 1.4in; }
-.label-sheet.slab-strips .ltag { flex-direction: row; align-items: center; gap: 0.08in; }
-.label-sheet.slab-strips .ltag .lprice { margin: 0 0 0 auto; font-size: 15pt; }
-.label-sheet.slab-strips .ltag .lgrade { position: static; }
-.label-sheet.slab-strips .ltag .lbottom img { width: 0.55in; height: 0.55in; }
-.sheets { display: flex; flex-wrap: wrap; gap: 16px; }
-@media print { .sheets { display: block; } .label-sheet { border: none; margin: 0; } }
-/* @page size for 4x6 labels is injected by the Labels page only, so invoices still print on A4. */
 @media print { .print-area.doc { padding: 0.5in; } .print-area.doc table.t th { position: static; } }
 .side-top .brand-word b, .showmode-top .brand-word b { color: #fff; }
 .showmode-top .brand-word small { color: var(--cream); }

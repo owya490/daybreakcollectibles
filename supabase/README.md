@@ -32,6 +32,6 @@ select id, email from auth.users where email = 'owen@example.com';
 | Shopper (publishable key, not signed in) | Call `store_snapshot`, `reserve_units`, `release_units`, `check_discount`, `place_order` and `join_newsletter` only. |
 | Any other signed-in account | Nothing. |
 
-`store_snapshot` returns published stock without cost, sources, notes or locations. It also leaves out discount codes, the newsletter list and API keys.
+`store_snapshot` returns published stock without cost, sources or notes. It also leaves out discount codes, the newsletter list and API keys.
 
 `place_order` works prices, discount and shipping out again from the database. Each order starts as awaiting payment, and its stock is held for 3 days.

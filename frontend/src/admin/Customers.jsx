@@ -73,31 +73,3 @@ export function Customers() {
     </>
   );
 }
-
-export function StoreCredit() {
-  const s = useDB();
-  const [open, setOpen] = useState(null);
-  const bals = s.customers.map((c) => ({ ...c, bal: creditBalance(s, c.id) })).filter((c) => c.bal !== 0).sort((a, b) => b.bal - a.bal);
-  const issued = s.ledger.filter((l) => l.amount > 0).reduce((a, l) => a + l.amount, 0);
-  const redeemed = -s.ledger.filter((l) => l.amount < 0).reduce((a, l) => a + l.amount, 0);
-  return (
-    <>
-      <div className="page-head"><div><h1>Store credit</h1><p>Every change is recorded in the ledger. Balances can't go negative unless explicitly authorised.</p></div>
-        <button className="btn secondary" onClick={() => download('daybreak-credit-ledger.csv', toCSV(s.ledger.map((l) => ({ date: l.at, customer: s.customers.find((c) => c.id === l.customerId)?.name, amount: l.amount, reason: l.reason, transaction: l.txId || '' }))), 'text/csv')}><Icon name="download" size={16} />Ledger CSV</button></div>
-      <div className="kpis" style={{ marginBottom: 14 }}>
-        <div className="kpi accent"><div className="k">Outstanding</div><div className="v">{aud(issued - redeemed)}</div><div className="d">Liability</div></div>
-        <div className="kpi"><div className="k">Issued (all time)</div><div className="v">{aud(issued)}</div></div>
-        <div className="kpi"><div className="k">Redeemed (all time)</div><div className="v">{aud(redeemed)}</div></div>
-        <div className="kpi"><div className="k">Customers with credit</div><div className="v">{bals.filter((b) => b.bal > 0).length}</div></div>
-      </div>
-      <div className="dash-grid" style={{ marginTop: 0 }}>
-        <div className="panel span-4"><h3>Balances</h3>{bals.length ? bals.map((c) => <div key={c.id} className="sum-row click" style={{ cursor: 'pointer' }} onClick={() => setOpen(c.id)}><span>{c.name}</span><b style={{ color: c.bal < 0 ? 'var(--red)' : undefined }}>{aud(c.bal)}</b></div>) : <p className="muted small">No outstanding balances.</p>}</div>
-        <div className="panel span-8"><h3>Ledger</h3>
-          <div className="table-wrap" style={{ maxHeight: 520, overflowY: 'auto' }}><table className="t"><thead><tr><th>Date</th><th>Customer</th><th>Reason</th><th className="num">Amount</th></tr></thead>
-            <tbody>{s.ledger.map((l) => <tr key={l.id}><td className="small">{fmtDate(l.at, true)}</td><td className="small">{s.customers.find((c) => c.id === l.customerId)?.name}</td><td className="small">{l.reason}</td><td className="num" style={{ color: l.amount < 0 ? 'var(--red)' : 'var(--green)' }}>{l.amount > 0 ? '+' : ''}{aud(l.amount)}</td></tr>)}</tbody></table></div>
-        </div>
-      </div>
-      {open && <CustomerDetail id={open} onClose={() => setOpen(null)} />}
-    </>
-  );
-}

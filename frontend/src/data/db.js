@@ -10,7 +10,7 @@
 // =============================================================================
 import { useSyncExternalStore, useMemo } from 'react';
 import { uid, r2, sum, startOfDay } from '../lib/util.js';
-import { SEED_LOCATIONS, SEED_PRODUCTS, SEED_UNITS, SEED_CUSTOMERS, SEED_SETTINGS, seedTransactions } from './seed.js';
+import { SEED_PRODUCTS, SEED_UNITS, SEED_CUSTOMERS, SEED_SETTINGS, seedTransactions } from './seed.js';
 import { supabase, TABLES, rowId, fetchAll, rpc } from './remote.js';
 
 const KEY = 'daybreak-db-v1';
@@ -35,7 +35,6 @@ function freshState() {
     version: 1,
     products: SEED_PRODUCTS,
     units: SEED_UNITS,
-    locations: SEED_LOCATIONS,
     customers: SEED_CUSTOMERS,
     ledger,
     transactions: tx,
@@ -53,7 +52,7 @@ function freshState() {
 function emptyState() {
   const settings = { ...SEED_SETTINGS, discounts: [], newsletter: [], adminPassHash: null,
     integrations: Object.fromEntries(Object.keys(SEED_SETTINGS.integrations).map((k) => [k, k === 'recognitionProvider' ? 'none' : ''])) };
-  return { version: 1, products: [], units: [], locations: [], customers: [], ledger: [], transactions: [], orders: readMyOrders(),
+  return { version: 1, products: [], units: [], customers: [], ledger: [], transactions: [], orders: readMyOrders(),
     audit: [], priceHistory: [], snapshots: [], outbox: [], settings, seededAt: null };
 }
 function mergeSettings(remote) {
@@ -168,14 +167,12 @@ export async function loadAdmin() {
   const remoteData = Object.fromEntries(entries);
   const useDemo = remoteData.products.length === 0 && remoteData.units.length === 0;
   const demo = useDemo ? freshState() : null;
-  const remoteLocIds = new Set(remoteData.locations.map(rowId));
   const next = {
     ...emptyState(),
     ...remoteData,
     ...(useDemo ? {
       products: demo.products,
       units: demo.units,
-      locations: [...remoteData.locations, ...demo.locations.filter((l) => !remoteLocIds.has(rowId(l)))],
       customers: demo.customers,
       ledger: demo.ledger,
       transactions: demo.transactions,
@@ -233,7 +230,7 @@ export async function refreshStore() {
       usingDemoFallback = true;
       const merged = mergeSettings(snap.settings);
       const settings = { ...merged, discounts: merged.discounts?.length ? merged.discounts : SEED_SETTINGS.discounts };
-      state = { ...state, products: SEED_PRODUCTS, units: SEED_UNITS, locations: SEED_LOCATIONS, settings };
+      state = { ...state, products: SEED_PRODUCTS, units: SEED_UNITS, settings };
     }
     remoteStatus = 'ready';
   } catch (e) {
@@ -301,13 +298,6 @@ export function availableQty(unit, exceptHolder) {
 }
 export const productById = (s, id) => s.products.find((p) => p.id === id);
 export const unitById = (s, id) => s.units.find((u) => u.id === id);
-export const locationPath = (s, id) => {
-  const parts = [];
-  let cur = s.locations.find((l) => l.id === id);
-  let guard = 0;
-  while (cur && guard++ < 10) { parts.unshift(cur.name); cur = s.locations.find((l) => l.id === cur.parentId); }
-  return parts.join(' / ') || 'Unassigned';
-};
 
 /** A storefront listing = a published physical unit joined with its catalogue product. */
 export function listings(s, { includeSold = false } = {}) {
@@ -356,32 +346,6 @@ export function useListings(opts) {
 // ---------------------------------------------------------------------------
 export const productKey = (p) => [p.type, p.name, p.set, p.number, p.language, p.variant].map((x) => String(x || '').trim().toLowerCase()).join('|');
 
-// If any real (non-demo) unit or child location references a demo location,
-// promote that location and its ancestors so they sync to Supabase and never
-// become dangling references.
-function promoteLocations(locations, startIds) {
-  const needed = new Set();
-  for (const id of startIds) {
-    if (!id) continue;
-    let cur = locations.find((l) => l.id === id);
-    let guard = 0;
-    while (cur && guard++ < 10) {
-      if (cur.demo) needed.add(cur.id);
-      cur = locations.find((l) => l.id === cur.parentId);
-    }
-  }
-  if (!needed.size) return locations;
-  return locations.map((l) => {
-    if (!needed.has(l.id)) return l;
-    const { demo: _demo, ...real } = l;
-    return real;
-  });
-}
-
-function promoteLocationsFor(locations, units) {
-  return promoteLocations(locations, units.filter((u) => !u.demo && u.locationId).map((u) => u.locationId));
-}
-
 export function findDuplicateProduct(s, p) {
   const k = productKey(p);
   return s.products.find((x) => productKey(x) === k && !x.archived && !x.demo);
@@ -404,8 +368,8 @@ function makeUnit(s, product, u) {
   const t = now();
   const unit = {
     id: 'u-' + uid(), productId: product.id, sku: u.sku || nextSku(s, product.type), qty: 1, status: 'available', published: true,
-    condition: '', grade: '', cert: '', certVerified: false, cost: 0, ask: 0, market: null, locationId: null, notes: '',
-    createdAt: t, updatedAt: t, acquiredAt: t, labelPrintedAt: null, negotiable: false, reservations: [], ...u,
+    condition: '', grade: '', cert: '', certVerified: false, cost: 0, ask: 0, market: null, notes: '',
+    createdAt: t, updatedAt: t, acquiredAt: t, negotiable: false, reservations: [], ...u,
   };
   if (product.type === 'slab') unit.qty = 1; // slabs are always individually tracked
   return unit;
@@ -430,9 +394,8 @@ export function addInventory({ product, units, reuseProductId }) {
     products = [prod, ...products];
   }
   const newUnits = units.map((u) => makeUnit(s, prod, u));
-  const locations = promoteLocationsFor(s.locations, newUnits);
   const priceHistory = [...newUnits.filter((u) => u.market).map((u) => ({ id: uid(), unitId: u.id, productId: prod.id, at: now(), ...u.market })), ...s.priceHistory];
-  commit({ ...s, products, units: [...newUnits, ...s.units], locations, priceHistory }, { action: 'inventory.add', entity: 'unit', entityId: newUnits.map((u) => u.sku).join(', '), detail: prod.name });
+  commit({ ...s, products, units: [...newUnits, ...s.units], priceHistory }, { action: 'inventory.add', entity: 'unit', entityId: newUnits.map((u) => u.sku).join(', '), detail: prod.name });
   return { product: prod, units: newUnits };
 }
 
@@ -453,16 +416,15 @@ export function updateUnits(ids, patchOrFn, action = 'unit.update') {
     if (next.qty > 0 && u.status === 'sold' && patch.qty !== undefined) next.status = 'available';
     return next;
   });
-  const locations = promoteLocationsFor(s.locations, units);
   const sample = typeof patchOrFn === 'function' ? 'computed' : Object.keys(patchOrFn).join(', ');
-  commit({ ...s, units, locations }, { action, entity: 'unit', entityId: ids.length === 1 ? (unitById(s, ids[0])?.sku || ids[0]) : `${ids.length} units`, detail: sample });
+  commit({ ...s, units }, { action, entity: 'unit', entityId: ids.length === 1 ? (unitById(s, ids[0])?.sku || ids[0]) : `${ids.length} units`, detail: sample });
 }
 
 export function duplicateUnit(id) {
   const s = state;
   const u = unitById(s, id);
   const p = productById(s, u.productId);
-  const copy = makeUnit(s, p, { ...u, id: undefined, sku: undefined, cert: '', certVerified: false, reservations: [], status: 'available', labelPrintedAt: null });
+  const copy = makeUnit(s, p, { ...u, id: undefined, sku: undefined, cert: '', certVerified: false, reservations: [], status: 'available' });
   delete copy.undefined;
   commit({ ...s, units: [copy, ...s.units] }, { action: 'unit.duplicate', entity: 'unit', entityId: copy.sku, detail: `from ${u.sku}` });
   return copy;
@@ -598,13 +560,12 @@ export function recordTransaction(p) {
     units = [nu, ...units];
     incomingRecs.push({ productId: prod.id, unitId: nu.id, sku: nu.sku, name: prod.name + (nu.grade ? ` PSA ${nu.grade}` : ''), qty: inc.qty, agreedValue: r2(inc.agreedValue), market: inc.market?.aud ?? null });
   }
-  const locations = promoteLocationsFor(s.locations, units);
   const ledger = [...s.ledger];
   if (creditUsed > 0) ledger.unshift({ id: 'l-' + uid(), customerId, amount: -creditUsed, reason: `Redeemed (${kind} ${channel})`, txId, at: t });
   if (creditIssued > 0) ledger.unshift({ id: 'l-' + uid(), customerId, amount: r2(creditIssued), reason: `Issued (${kind})`, txId, at: t });
   const realKind = kind === 'sale' && incoming.length && outLines.length ? 'trade' : kind;
   const tx = { id: txId, kind: realKind, channel, at: t, customerId, lines: outLines, incoming: incomingRecs, payments: payments.filter((x) => Math.abs(x.amount) > 0.001).map((x) => ({ method: x.method, amount: r2(x.amount) })), creditIssued: r2(creditIssued), notes, idempotencyKey, orderId };
-  commit({ ...s, units, products, locations, ledger, transactions: [tx, ...s.transactions] }, { action: `tx.${realKind}`, entity: 'transaction', entityId: txId, detail: `${channel} merch ${merch} trade-in ${tradeIn}` });
+  commit({ ...s, units, products, ledger, transactions: [tx, ...s.transactions] }, { action: `tx.${realKind}`, entity: 'transaction', entityId: txId, detail: `${channel} merch ${merch} trade-in ${tradeIn}` });
   return tx;
 }
 
@@ -678,27 +639,6 @@ export function updateOrder(id, patch, note) {
 }
 
 // ---------------------------------------------------------------------------
-// Locations
-// ---------------------------------------------------------------------------
-export function addLocation(name, parentId) {
-  const s = state;
-  const id = 'loc-' + uid();
-  const baseLocations = parentId ? promoteLocations(s.locations, [parentId]) : s.locations;
-  commit({ ...s, locations: [...baseLocations, { id, name, parentId: parentId || null }] }, { action: 'location.create', entity: 'location', entityId: id, detail: name });
-  return id;
-}
-export function renameLocation(id, name) {
-  const s = state;
-  commit({ ...s, locations: s.locations.map((l) => (l.id === id ? { ...l, name } : l)) }, { action: 'location.rename', entity: 'location', entityId: id, detail: name });
-}
-export function deleteLocation(id) {
-  const s = state;
-  if (s.units.some((u) => u.locationId === id && u.status !== 'sold')) throw new Error('Move the stock out of this location first.');
-  if (s.locations.some((l) => l.parentId === id)) throw new Error('Remove or move child locations first.');
-  commit({ ...s, locations: s.locations.filter((l) => l.id !== id) }, { action: 'location.delete', entity: 'location', entityId: id });
-}
-
-// ---------------------------------------------------------------------------
 // Settings, snapshots, backup
 // ---------------------------------------------------------------------------
 export function updateSettings(patch, label = 'settings.update') {
@@ -739,12 +679,10 @@ export function clearDemoData() {
   const s = state;
   const demoProducts = new Set(s.products.filter((p) => p.demo).map((p) => p.id));
   const remainingUnits = s.units.filter((u) => !u.demo && !demoProducts.has(u.productId));
-  const promotedLocations = promoteLocationsFor(s.locations, remainingUnits);
   commit({
     ...s,
     products: s.products.filter((p) => !p.demo),
     units: remainingUnits,
-    locations: promotedLocations.filter((l) => !l.demo),
     customers: s.customers.filter((c) => !c.demo),
     ledger: s.ledger.filter((l) => !l.demo),
     transactions: s.transactions.filter((t) => !t.demo),
@@ -804,14 +742,14 @@ export function importGuardBatch(batch, { imageBase = '/guards/' } = {}) {
       const img = { url: imageBase + v.image, source: 'Daybreak render from 纸牌屋 product photo', label: `${v.border} finish`, original: v.originalUrl || null };
       const existing = units.find((u) => u.productId === prod.id && u.variant === v.border && u.status !== 'archived');
       if (existing) {
-        units = units.map((u) => (u === existing ? { ...u, qty: u.qty + addQty, status: 'available', sourceRefs: [...(u.sourceRefs || []), ...fresh.map((x) => `${x.orderId}:${x.line}`)], updatedAt: t, labelPrintedAt: null } : u));
+        units = units.map((u) => (u === existing ? { ...u, qty: u.qty + addQty, status: 'available', sourceRefs: [...(u.sourceRefs || []), ...fresh.map((x) => `${x.orderId}:${x.line}`)], updatedAt: t } : u));
       } else {
         const sku = nextSku({ ...s, units }, 'guard');
         units = [{
           id: 'u-' + uid(), productId: prod.id, sku, qty: addQty, status: 'available', published: false, condition: 'New', grade: '', cert: '', certVerified: false,
-          variant: v.border, colour: v.border, style: v.gradient ? 'Gradient' : 'Solid', gradient: !!v.gradient, cost: v.cost, ask: v.ask, market: null, locationId: null, notes: v.flag || '', negotiable: false,
+          variant: v.border, colour: v.border, style: v.gradient ? 'Gradient' : 'Solid', gradient: !!v.gradient, cost: v.cost, ask: v.ask, market: null, notes: v.flag || '', negotiable: false,
           images: [img], sourceRefs: fresh.map((x) => `${x.orderId}:${x.line}`), sources: fresh, label: v.label,
-          createdAt: t, updatedAt: t, acquiredAt: fresh[0]?.orderDate ? new Date(fresh[0].orderDate).toISOString() : t, labelPrintedAt: null, reservations: [],
+          createdAt: t, updatedAt: t, acquiredAt: fresh[0]?.orderDate ? new Date(fresh[0].orderDate).toISOString() : t, reservations: [],
         }, ...units];
         summary.newFinishes++;
       }

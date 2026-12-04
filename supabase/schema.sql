@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Daybreak Collectibles: Supabase schema (run once in Supabase > SQL Editor).
 --
--- Each collection the app keeps (products, units, locations, price_history, settings)
+-- Each collection the app keeps (products, units, price_history, settings)
 -- is a table of { id, data jsonb }. The admin app reads and writes these directly, guarded by
 -- row-level security that only lets accounts in public.admins through.
 -- Customers never touch the tables: the storefront calls the security-definer
@@ -46,7 +46,7 @@ end $$;
 do $$
 declare t text;
 begin
-  foreach t in array array['products','units','locations','price_history','settings'] loop
+  foreach t in array array['products','units','price_history','settings'] loop
     execute format('create table if not exists public.%I (
                       id text primary key,
                       data jsonb not null,
@@ -66,7 +66,7 @@ do $$
 declare t text;
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['products','units','locations','settings'] loop
+    foreach t in array array['products','units','settings'] loop
       if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
         execute format('alter publication supabase_realtime add table public.%I', t);
       end if;
