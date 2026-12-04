@@ -19,26 +19,22 @@ export default function Checkout() {
   const [code, setCode] = useState('');
   const [applied, setApplied] = useState(null);
   const isLiveStore = REMOTE && !hasDemoData(s);
-  const stripeReady = !!(settings.integrations.stripePublishableKey && settings.integrations.checkoutApiUrl);
-  const [pay, setPay] = useState(() => (isLiveStore && !stripeReady ? 'bank' : 'card'));
+  const squareReady = isLiveStore || !!settings.integrations.squareApiUrl;
+  const [pay, setPay] = useState('card');
   const [hold, setHold] = useState(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
   const [now, setNow] = useState(Date.now());
 
-  useEffect(() => {
-    if (isLiveStore && !stripeReady && pay === 'card') setPay('bank');
-  }, [isLiveStore, stripeReady, pay]);
-
-  // Reserve stock while the customer is checking out (prevents double-selling one-off cards).
+  // Reserve stock locally in preview mode; on the live shop Square handles stock at checkout.
   const key = shop.lines.map((l) => `${l.unitId}:${l.qty}`).join(',');
   useEffect(() => {
-    if (!shop.lines.length) return;
+    if (!shop.lines.length || isLiveStore) return;
     Promise.resolve(reserve(shop.lines.map((l) => ({ unitId: l.unitId, qty: l.qty })), shop.holder)).then(setHold);
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [key]);
-  useEffect(() => () => release(shop.holder), []);
+  }, [key, isLiveStore]);
+  useEffect(() => () => { if (!isLiveStore) release(shop.holder); }, [isLiveStore]);
 
   const ship = settings.shipping.find((x) => x.id === shipId);
   const subtotal = r2(shop.lines.reduce((a, l) => a + l.price * l.qty, 0));
@@ -79,22 +75,18 @@ export default function Checkout() {
   const placeOrder = async () => {
     if (!validate()) return toast('Check the highlighted fields', 'err');
     if (shop.lines.some((l) => l.problem)) return toast('Some items are no longer available', 'err');
-    if (remaining <= 0) {
+    if (!isLiveStore && remaining <= 0) {
       const r = await reserve(shop.lines.map((l) => ({ unitId: l.unitId, qty: l.qty })), shop.holder);
       if (!r.ok) return toast(r.errors[0].message, 'err');
       setHold(r);
     }
     setBusy(true);
     try {
-      const items = shop.lines.map((l) => ({ unitId: l.unitId, productId: l.product.id, name: l.product.name + (l.unit.grade ? ` PSA ${l.unit.grade}` : ''), sku: l.unit.sku, qty: l.qty, price: l.price, image: l.product.images?.[0]?.url || null }));
+      const items = shop.lines.map((l) => ({ unitId: l.unitId, squareVariationId: l.unit.squareVariationId || l.unitId, productId: l.product.id, name: l.product.name + (l.unit.grade ? ` PSA ${l.unit.grade}` : ''), sku: l.unit.sku, qty: l.qty, price: l.price, image: l.product.images?.[0]?.url || null }));
       const base = { items, customer: { ...form }, shippingMethod: ship?.name, shipping, discountCode: applied?.code || null, discount, creditApplied, total, holder: shop.holder };
-      if (isLiveStore && pay === 'card' && !stripeReady) throw new Error('Card payments are not available yet. Choose bank transfer.');
-      if (pay === 'card' && stripeReady) {
-        // Production path: server creates a Stripe Checkout Session; webhook marks the order paid.
-        const order = await createOrder({ ...base, payment: { provider: 'stripe', status: 'pending' } });
-        const res = await fetch(settings.integrations.checkoutApiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order.id, number: order.number, email: form.email, items, shipping, discount, creditApplied, currency: 'aud', successUrl: `${location.origin}/order/${order.id}`, cancelUrl: `${location.origin}/checkout` }) });
-        if (!res.ok) throw new Error('Could not start card payment. Your items are held; try again or choose bank transfer.');
-        const { url } = await res.json();
+      if (isLiveStore && squareReady) {
+        // Live path: Square creates a Payment Link checkout and decrements inventory on payment.
+        const { url } = await createOrder({ ...base, payment: { provider: 'square', status: 'pending' } });
         shop.clear();
         window.location.href = url;
         return;
