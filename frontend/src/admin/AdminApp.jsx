@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { useDB, updateSettings, hasDemoData, getSaveError } from '../data/db.js';
+import { useDB, updateSettings, hasDemoData, getSaveError, REMOTE, signInAdmin, resumeAdmin, signOutAdmin, pendingWrites } from '../data/db.js';
 import Logo, { LogoMark, Wordmark } from '../components/Logo.jsx';
 import Icon from '../components/Icon.jsx';
 import { Field, useLocalState, useToast } from '../components/ui.jsx';
@@ -31,6 +31,29 @@ const NAV = [
   { h: 'Customers & orders', items: [['orders', 'Online Orders', 'bag', 'orders'], ['fulfilment', 'Shipping & Fulfilment', 'truck'], ['customers', 'Customers', 'users'], ['store-credit', 'Store Credit', 'credit']] },
   { h: 'Business', items: [['reports', 'Reports', 'chart'], ['integrations', 'API Integrations', 'plug'], ['settings', 'Settings', 'settings']] },
 ];
+
+function RemoteLogin({ onDone }) {
+  const toast = useToast();
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="login">
+      <form className="box stack" onSubmit={async (e) => {
+        e.preventDefault(); setBusy(true);
+        try { await signInAdmin(email.trim(), pw); onDone(); } catch (err) { toast(err.message, 'err'); } finally { setBusy(false); }
+      }}>
+        <div className="row" style={{ justifyContent: 'center', flexDirection: 'column', gap: 14 }}><LogoMark size={86} /><Wordmark height={34} /></div>
+        <h1 className="serif center" style={{ fontSize: 28, color: 'var(--navy-deep)', marginTop: 8 }}>Admin sign in</h1>
+        <Field label="Email"><input className="input lg" type="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" /></Field>
+        <Field label="Password"><input className="input lg" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></Field>
+        <button className="btn lg block" disabled={busy || !email || !pw}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <p className="tiny muted">Stock, sales and orders are shared live across every device signed in here.</p>
+        <Link to="/" className="small" style={{ color: 'var(--indigo)' }}>← Back to storefront</Link>
+      </form>
+    </div>
+  );
+}
 
 function Login({ onDone }) {
   const hash = useDB((s) => s.settings.adminPassHash);
@@ -64,13 +87,16 @@ function Login({ onDone }) {
 }
 
 export default function AdminApp() {
-  const [authed, setAuthed] = useState(() => { try { return sessionStorage.getItem('daybreak-admin') === '1'; } catch { return false; } });
+  const [authed, setAuthed] = useState(() => { if (REMOTE) return null; try { return sessionStorage.getItem('daybreak-admin') === '1'; } catch { return false; } });
+  useEffect(() => { if (REMOTE && authed === null) resumeAdmin().then(setAuthed); }, []);
   const [collapsed, setCollapsed] = useLocalState('daybreak-admin-collapsed', false);
   const [mopen, setMopen] = useState(false);
   const loc = useLocation();
   const nav = useNavigate();
   const s = useDB();
   useEffect(() => setMopen(false), [loc.pathname]);
+  if (authed === null) return <div className="login"><p className="muted">Loading…</p></div>;
+  if (!authed && REMOTE) return <RemoteLogin onDone={() => setAuthed(true)} />;
   if (!authed) return <Login onDone={() => { try { sessionStorage.setItem('daybreak-admin', '1'); } catch { /* */ } setAuthed(true); }} />;
   if (loc.pathname.startsWith('/admin/show')) return <POS showMode />;
 
@@ -95,7 +121,7 @@ export default function AdminApp() {
         ))}
         <div className="side-foot">
           <Link to="/" style={{ height: 32 }}><Icon name="store" size={16} /><span className="lbl">View storefront</span></Link>
-          <a href="#" style={{ height: 32 }} onClick={(e) => { e.preventDefault(); try { sessionStorage.removeItem('daybreak-admin'); } catch { /* */ } setAuthed(false); }}><Icon name="logout" size={16} /><span className="lbl">Sign out</span></a>
+          <a href="#" style={{ height: 32 }} onClick={(e) => { e.preventDefault(); if (REMOTE) signOutAdmin(); try { sessionStorage.removeItem('daybreak-admin'); } catch { /* */ } setAuthed(false); }}><Icon name="logout" size={16} /><span className="lbl">Sign out</span></a>
         </div>
       </aside>
       <div className="main">
@@ -106,10 +132,11 @@ export default function AdminApp() {
           </form>
           <div className="row" style={{ marginLeft: 'auto' }}>
             {hasDemoData(s) && <Link to="/admin/settings" className="badge amber" title="Sample records are loaded">Sample data</Link>}
+            {REMOTE && <span className={cls('badge', pendingWrites() ? 'amber' : saveErr ? 'red' : 'green')} title="Shared database">{pendingWrites() ? 'Saving…' : saveErr ? 'Not saved' : 'Live'}</span>}
             <Link to="/admin/scan" className="btn sm"><Icon name="scan" size={16} /><span className="hide-sm">Scan</span></Link>
           </div>
         </div>
-        {saveErr && <div className="notice danger" style={{ margin: '12px 22px 0' }}>Changes could not be saved on this device (storage full). Export a backup and remove large uploaded images.</div>}
+        {saveErr && <div className="notice danger" style={{ margin: '12px 22px 0' }}>{REMOTE ? saveErr.message : 'Changes could not be saved on this device (storage full). Export a backup and remove large uploaded images.'}</div>}
         <div className="content">
           <Routes>
             <Route index element={<Dashboard />} />

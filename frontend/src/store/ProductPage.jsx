@@ -29,14 +29,16 @@ export default function ProductPage() {
   const otherCopies = all.filter((x) => x.productId === product.id && x.unitId !== unit.id);
   const related = all.filter((x) => x.unitId !== unit.id && x.productId !== product.id && x.available > 0 && (x.pokemon && x.pokemon === product.pokemon || x.set === product.set || x.type === product.type)).slice(0, 8);
   const guards = (product.compatibleGuardIds || []).flatMap((gid) => all.filter((x) => x.productId === gid && x.available > 0));
-  const imgs = product.images?.length ? product.images : [null];
+  const gallery = unit.images?.length ? { ...product, images: unit.images } : product; // guard finishes carry their own photo
+  const imgs = gallery.images?.length ? gallery.images : [null];
+  const finishes = product.type === 'guard' ? all.filter((x) => x.productId === product.id).concat(all.some((x) => x.unitId === unit.id) ? [] : [{ ...l, available: avail }]).sort((a, b) => String(a.variant).localeCompare(String(b.variant))) : [];
   const ship = s.settings.shipping.filter((x) => x.active);
 
   const spec = {
     slab: [['Pokémon', product.pokemon], ['Set', product.set], ['Card number', product.number], ['Language', product.language], ['PSA grade', unit.grade], ['Certification', unit.cert], ['Rarity', product.rarity], ['Variant', product.variant], ['Era', product.era]],
     single: [['Pokémon', product.pokemon], ['Set', product.set], ['Card number', product.number], ['Language', product.language], ['Rarity', product.rarity], ['Variant', product.variant], ['Condition', unit.condition], ['Quantity available', avail]],
     sealed: [['Product type', product.productType], ['Set', product.set], ['Language', product.language], ['Release year', product.releaseYear], ['Condition', unit.condition], ['Quantity available', avail]],
-    guard: [['Design', product.design], ['Artwork', product.artwork], ['Colour', product.colour], ['Style', product.style], ['Compatibility', product.compatibility || 'Standard PSA holder'], ['Stock', avail > 0 ? `${avail} available` : 'Sold out']],
+    guard: [['Artwork', product.design], ['From', product.artwork], ['Border', unit.variant || product.colour], ['Finish', unit.style || product.style], ['Fits', product.compatibility || 'PSA slabs (standard holder)'], ['Card', 'Not included'], ['Stock', avail > 0 ? `${avail} available` : 'Sold out']],
   }[product.type].filter(([, v]) => v !== '' && v !== null && v !== undefined);
 
   const status = sold ? ['red', 'Sold'] : heldElsewhere ? ['amber', "In another client's checkout"] : avail === 1 ? ['', 'One available'] : ['', `${avail} available`];
@@ -48,11 +50,11 @@ export default function ProductPage() {
       <div className="pdp">
         <div className="pdp-gallery">
           {imgs.length > 1 ? (
-            <div className="pdp-thumbs">{imgs.map((im, i) => <button key={i} className={cls(i === img && 'on')} onClick={() => setImg(i)} aria-label={`Image ${i + 1}`}><ProductImage product={product} index={i} compact /></button>)}</div>
+            <div className="pdp-thumbs">{imgs.map((im, i) => <button key={i} className={cls(i === img && 'on')} onClick={() => setImg(i)} aria-label={`Image ${i + 1}`}><ProductImage product={gallery} index={i} compact /></button>)}</div>
           ) : <div />}
           <div className="pdp-stage">
-            <ProductImage product={product} index={img} />
-            {product.images?.[img]?.source && <p className="tiny muted center" style={{ marginTop: 22, letterSpacing: '0.04em' }}>{product.images[img].label ? `${product.images[img].label} · ` : ''}Image: {product.images[img].source}</p>}
+            <ProductImage product={gallery} index={img} />
+            {product.type !== 'guard' && gallery.images?.[img]?.source && <p className="tiny muted center" style={{ marginTop: 22, letterSpacing: '0.04em' }}>{gallery.images[img].label ? `${gallery.images[img].label} · ` : ''}Image: {gallery.images[img].source}</p>}
           </div>
         </div>
 
@@ -86,11 +88,24 @@ export default function ProductPage() {
           )}
           {sold && <Link to={`/${TYPE_PATH[product.type]}${product.pokemon ? `?pokemon=${encodeURIComponent(product.pokemon)}` : ''}`} className="btn secondary lg block" style={{ marginTop: 28 }}>See similar pieces</Link>}
 
+          {finishes.length > 1 && (
+            <div style={{ marginTop: 26 }}>
+              <div className="eyebrow muted" style={{ marginBottom: 10 }}>Border · {unit.variant}</div>
+              <div className="row wrap" style={{ gap: 8 }}>
+                {finishes.map((f) => <Link key={f.unitId} to={`/item/${f.unitId}`} className={cls('chip', f.unitId === unit.id && 'on')} style={{ height: 'auto', padding: '6px 10px', gap: 10 }}>
+                  <span style={{ width: 22 }}><ProductImage product={f} compact /></span>{f.variant}{f.available <= 0 ? ' · sold' : ''}
+                </Link>)}
+              </div>
+            </div>
+          )}
+
           <dl className="spec">{spec.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{k === 'Certification' ? <>{v} {unit.certVerified && <a className="small" style={{ color: 'var(--navy)', marginLeft: 8, borderBottom: '1px solid var(--line-2)' }} href={`https://www.psacard.com/cert/${String(v).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">Verify on PSA</a>}</> : v}</dd></Fragment>)}</dl>
 
           {product.description && <details className="acc" open><summary>Description</summary><div>{product.description}</div></details>}
 
-          {otherCopies.length > 0 && (
+          {product.type === 'guard' && <p className="tiny muted" style={{ marginTop: 18, lineHeight: 1.6 }}>The card shown is for display and is not included. Daybreak Extended Art Guards are unofficial fan accessories and are not affiliated with, endorsed, sponsored, or approved by Nintendo, Creatures, GAME FREAK or The Pokémon Company.</p>}
+
+          {product.type !== 'guard' && otherCopies.length > 0 && (
             <details className="acc" open><summary>Other copies of this card</summary>
               <div className="copies" style={{ marginTop: 0 }}>
                 <Link to={`/item/${unit.id}`} className="on"><span>{unit.grade ? `PSA ${unit.grade}` : unit.condition} · viewing</span><span>{aud(unit.ask)}</span></Link>

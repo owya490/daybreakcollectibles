@@ -11,9 +11,21 @@
 import { useSyncExternalStore, useMemo } from 'react';
 import { uid, r2, sum, startOfDay } from '../lib/util.js';
 import { SEED_LOCATIONS, SEED_PRODUCTS, SEED_UNITS, SEED_CUSTOMERS, SEED_SETTINGS, seedTransactions } from './seed.js';
+import { supabase, TABLES, rowId, fetchAll, rpc } from './remote.js';
 
 const KEY = 'daybreak-db-v1';
+const MY_ORDERS_KEY = 'daybreak-my-orders';
 const listeners = new Set();
+
+// 'local'  : no Supabase, everything lives in this browser (sample data preview)
+// 'store'  : Supabase storefront; published stock only, writes go through RPCs
+// 'admin'  : Supabase admin signed in; full tables, every commit is pushed
+export const REMOTE = !!supabase;
+let mode = REMOTE ? 'store' : 'local';
+export const getMode = () => mode;
+let remoteStatus = REMOTE ? 'loading' : 'off';
+export const getRemoteStatus = () => remoteStatus;
+
 let state = load();
 
 function freshState() {
@@ -36,7 +48,21 @@ function freshState() {
   };
 }
 
+// Empty shop for live mode: settings defaults only, no sample stock or codes.
+function emptyState() {
+  const settings = { ...SEED_SETTINGS, discounts: [], newsletter: [], adminPassHash: null,
+    integrations: Object.fromEntries(Object.keys(SEED_SETTINGS.integrations).map((k) => [k, k === 'recognitionProvider' ? 'none' : ''])) };
+  return { version: 1, products: [], units: [], locations: [], customers: [], ledger: [], transactions: [], orders: readMyOrders(),
+    audit: [], priceHistory: [], snapshots: [], outbox: [], settings, seededAt: null };
+}
+function mergeSettings(remote) {
+  const base = emptyState().settings;
+  return { ...base, ...remote, integrations: { ...base.integrations, ...(remote?.integrations || {}) } };
+}
+function readMyOrders() { try { return JSON.parse(localStorage.getItem(MY_ORDERS_KEY) || '[]'); } catch { return []; } }
+
 function load() {
+  if (REMOTE) return emptyState();
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
@@ -53,12 +79,16 @@ function load() {
 
 let saveError = null;
 function persist() {
+  if (REMOTE) {
+    if (mode !== 'admin') try { localStorage.setItem(MY_ORDERS_KEY, JSON.stringify(state.orders.slice(0, 50))); } catch { /* ignore */ }
+    return;
+  }
   try { localStorage.setItem(KEY, JSON.stringify(state)); saveError = null; }
   catch (e) { saveError = e; console.warn('Daybreak: could not persist', e); }
 }
 export const getSaveError = () => saveError;
 
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && !REMOTE) {
   window.addEventListener('storage', (e) => {
     if (e.key === KEY && e.newValue) {
       try { state = JSON.parse(e.newValue); listeners.forEach((l) => l()); } catch { /* ignore */ }
@@ -67,19 +97,164 @@ if (typeof window !== 'undefined') {
 }
 
 export const getState = () => state;
+const notify = () => listeners.forEach((l) => l());
 function commit(next, audit) {
+  const prev = state;
   state = next;
   if (audit) {
-    state = { ...state, audit: [{ id: 'a-' + uid(), at: new Date().toISOString(), actor: 'admin', ...audit }, ...state.audit].slice(0, 2000) };
+    state = { ...state, audit: [{ id: 'a-' + uid(), at: new Date().toISOString(), actor: mode === 'admin' ? (adminEmail || 'admin') : 'admin', ...audit }, ...state.audit].slice(0, 2000) };
   }
   persist();
-  listeners.forEach((l) => l());
+  if (mode === 'admin') push(prev, state);
+  notify();
 }
 function subscribe(l) { listeners.add(l); return () => listeners.delete(l); }
 
 export function useDB(selector = (s) => s) {
   const s = useSyncExternalStore(subscribe, getState, getState);
   return selector(s);
+}
+
+// ---------------------------------------------------------------------------
+// Supabase sync
+// ---------------------------------------------------------------------------
+let pushChain = Promise.resolve();
+let pending = 0;
+export const pendingWrites = () => pending;
+
+function diff(prevList, nextList) {
+  if (prevList === nextList) return null;
+  const before = new Map(prevList.map((x) => [rowId(x), x]));
+  const upserts = [];
+  for (const x of nextList) { const id = rowId(x); if (before.get(id) !== x) upserts.push({ id, data: x, updated_at: new Date().toISOString() }); before.delete(id); }
+  return { upserts, deletes: [...before.keys()] };
+}
+
+function push(prev, next) {
+  const jobs = [];
+  for (const [coll, table] of Object.entries(TABLES)) {
+    const d = diff(prev[coll] || [], next[coll] || []);
+    if (!d) continue;
+    for (let i = 0; i < d.upserts.length; i += 500) jobs.push(() => supabase.from(table).upsert(d.upserts.slice(i, i + 500)));
+    for (let i = 0; i < d.deletes.length; i += 200) jobs.push(() => supabase.from(table).delete().in('id', d.deletes.slice(i, i + 200)));
+  }
+  if (prev.settings !== next.settings) jobs.push(() => supabase.from('settings').upsert({ id: 'main', data: next.settings, updated_at: new Date().toISOString() }));
+  if (!jobs.length) return;
+  pending++;
+  pushChain = pushChain.then(async () => {
+    try {
+      for (const job of jobs) { const { error } = await job(); if (error) throw error; }
+      saveError = null;
+    } catch (e) {
+      saveError = new Error(`Not saved to the database: ${e.message || e}. Check your connection, then make the change again.`);
+      console.warn('Daybreak: sync failed', e);
+    } finally { pending--; notify(); }
+  });
+}
+
+let adminEmail = null;
+let channel = null;
+
+/** Load every table for a signed-in admin and start live updates. */
+export async function loadAdmin() {
+  remoteStatus = 'loading'; notify();
+  const entries = await Promise.all(Object.entries(TABLES).map(async ([coll, table]) => [coll, await fetchAll(table)]));
+  const { data: setRow, error } = await supabase.from('settings').select('data').eq('id', 'main').maybeSingle();
+  if (error) throw error;
+  const { data: userData } = await supabase.auth.getUser();
+  adminEmail = userData?.user?.email || null;
+  const next = { ...emptyState(), ...Object.fromEntries(entries), settings: mergeSettings(setRow?.data) };
+  for (const k of ['audit', 'orders', 'transactions', 'ledger', 'priceHistory']) next[k].sort((a, b) => String(b.at || b.createdAt || '').localeCompare(String(a.at || a.createdAt || '')));
+  next.snapshots.sort((a, b) => String(a.day).localeCompare(String(b.day)));
+  state = next; mode = 'admin'; remoteStatus = 'ready'; saveError = null;
+  if (!setRow) push({ ...next, settings: null }, next); // first run: store default settings
+  subscribeLive();
+  notify();
+}
+
+function subscribeLive() {
+  if (channel) supabase.removeChannel(channel);
+  const byTable = Object.fromEntries(Object.entries(TABLES).map(([c, t]) => [t, c]));
+  channel = supabase.channel('daybreak-admin');
+  for (const table of [...Object.values(TABLES), 'settings']) {
+    channel.on('postgres_changes', { event: '*', schema: 'public', table }, (msg) => {
+      if (mode !== 'admin') return;
+      if (table === 'settings') {
+        if (msg.new?.data && JSON.stringify(msg.new.data) !== JSON.stringify(state.settings)) { state = { ...state, settings: mergeSettings(msg.new.data) }; notify(); }
+        return;
+      }
+      const coll = byTable[table];
+      const list = state[coll];
+      if (msg.eventType === 'DELETE') {
+        const id = msg.old?.id; if (!id || !list.some((x) => rowId(x) === id)) return;
+        state = { ...state, [coll]: list.filter((x) => rowId(x) !== id) }; notify(); return;
+      }
+      const row = msg.new?.data; if (!row) return;
+      const i = list.findIndex((x) => rowId(x) === msg.new.id);
+      if (i >= 0 && JSON.stringify(list[i]) === JSON.stringify(row)) return; // our own write echoing back
+      const copy = i >= 0 ? list.map((x, j) => (j === i ? row : x)) : [row, ...list];
+      state = { ...state, [coll]: copy }; notify();
+    });
+  }
+  channel.subscribe();
+}
+
+/** Storefront: fetch published stock and public settings. */
+export async function refreshStore() {
+  if (!REMOTE || mode === 'admin') return;
+  try {
+    let holder = null; try { holder = JSON.parse(localStorage.getItem('daybreak-holder') || 'null'); } catch { /* */ }
+    const snap = await rpc('store_snapshot', { p_holder: holder });
+    if (mode === 'admin') return;
+    state = { ...state, products: snap.products || [], units: snap.units || [], settings: mergeSettings(snap.settings) };
+    remoteStatus = 'ready';
+  } catch (e) {
+    remoteStatus = 'error'; console.warn('Daybreak: could not load the shop', e);
+  }
+  notify();
+}
+
+export async function signInAdmin(email, password) {
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Email or password is incorrect' : error.message);
+  const ok = await rpc('claim_first_admin');
+  if (!ok) { await supabase.auth.signOut(); throw new Error('This account is not an admin. Ask the owner to add it.'); }
+  await loadAdmin();
+}
+/** Resume an existing admin session (after a page reload). Returns true if signed in as admin. */
+export async function resumeAdmin() {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) return false;
+  try { if (!(await rpc('is_admin'))) return false; await loadAdmin(); return true; } catch { return false; }
+}
+export async function signOutAdmin() {
+  if (channel) { supabase.removeChannel(channel); channel = null; }
+  await supabase.auth.signOut();
+  mode = 'store'; adminEmail = null; state = emptyState(); notify();
+  refreshStore();
+}
+/** One-off: copy everything held in this browser (from the preview) into Supabase. */
+export async function uploadLocalData({ includeDemo = false } = {}) {
+  const raw = localStorage.getItem(KEY);
+  if (!raw) throw new Error('No saved data on this device');
+  const local = JSON.parse(raw);
+  const keep = (x) => includeDemo || !x.demo;
+  const next = { ...state };
+  for (const coll of Object.keys(TABLES)) {
+    const ids = new Set(state[coll].map(rowId));
+    next[coll] = [...state[coll], ...(local[coll] || []).filter(keep).filter((x) => !ids.has(rowId(x)))];
+  }
+  const counts = Object.fromEntries(Object.keys(TABLES).map((c) => [c, next[c].length - state[c].length]));
+  commit(next, { action: 'data.upload', entity: 'db', entityId: 'this device', detail: JSON.stringify(counts) });
+  await pushChain;
+  if (saveError) throw saveError;
+  return counts;
+}
+
+if (REMOTE && typeof window !== 'undefined') {
+  refreshStore();
+  setInterval(() => { if (document.visibilityState === 'visible') refreshStore(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshStore(); });
 }
 
 // ---------------------------------------------------------------------------
@@ -246,7 +421,7 @@ export function recordMarketPrice(unitIds, market) {
 // ---------------------------------------------------------------------------
 // Reservations (prevents two customers buying the same unique item)
 // ---------------------------------------------------------------------------
-export function reserve(items, holder, minutes) {
+function reserveLocal(items, holder, minutes) {
   const s = state;
   const mins = minutes ?? s.settings.reservationMinutes ?? 15;
   const errors = [];
@@ -268,7 +443,7 @@ export function reserve(items, holder, minutes) {
   return { ok: true, until };
 }
 
-export function release(holder) {
+function releaseLocal(holder) {
   const s = state;
   if (!s.units.some((u) => (u.reservations || []).some((r) => r.holder === holder))) return;
   commit({ ...s, units: s.units.map((u) => (u.reservations?.length ? { ...u, reservations: u.reservations.filter((r) => r.holder !== holder) } : u)) });
@@ -372,7 +547,7 @@ export function recordTransaction(p) {
 export const ORDER_STATUSES = ['awaiting_payment', 'paid', 'processing', 'shipped', 'completed', 'cancelled', 'refunded'];
 export const ORDER_LABEL = { awaiting_payment: 'Awaiting payment', paid: 'Paid', processing: 'Processing', shipped: 'Shipped', completed: 'Completed', cancelled: 'Cancelled', refunded: 'Refunded' };
 
-export function createOrder({ items, customer, shippingMethod, shipping, discountCode, discount, creditApplied, total, payment, holder }) {
+function createOrderLocal({ items, customer, shippingMethod, shipping, discountCode, discount, creditApplied, total, payment, holder }) {
   const s = state;
   const customerId = upsertCustomer({ name: customer.name, email: customer.email, phone: customer.phone || '' });
   const s2 = state;
@@ -392,9 +567,9 @@ export function createOrder({ items, customer, shippingMethod, shipping, discoun
     order.txId = tx.id;
   } else {
     // Bank transfer: keep the stock held for 3 days until payment is confirmed in admin
-    const r = reserve(items.map((i) => ({ unitId: i.unitId, qty: i.qty })), id, 60 * 24 * 3);
+    const r = reserveLocal(items.map((i) => ({ unitId: i.unitId, qty: i.qty })), id, 60 * 24 * 3);
     if (!r.ok) throw new Error(r.errors[0].message);
-    release(holder);
+    releaseLocal(holder);
   }
   const s3 = state;
   commit({ ...s3, orders: [order, ...s3.orders] }, { action: 'order.create', entity: 'order', entityId: number, detail: `${order.status} ${total}` });
@@ -462,7 +637,7 @@ export function updateSettings(patch, label = 'settings.update') {
   const s = state;
   commit({ ...s, settings: { ...s.settings, ...patch } }, { action: label, entity: 'settings', entityId: Object.keys(patch).join(', ') });
 }
-export function addNewsletter(email) {
+function addNewsletterLocal(email) {
   const s = state;
   if (s.settings.newsletter.includes(email)) return;
   commit({ ...s, settings: { ...s.settings, newsletter: [...s.settings.newsletter, email] } });
@@ -521,4 +696,102 @@ export function flushOutbox() {
   const n = s.outbox.length;
   commit({ ...s, outbox: [] }, { action: 'outbox.sync', entity: 'outbox', entityId: `${n} entries` });
   return n;
+}
+
+// ---------------------------------------------------------------------------
+// Extended Art Guard batch import (from the Taobao import skill)
+// One product per artwork design; one unit (stock line) per border finish.
+// Every unit remembers which Taobao order lines it came from, so re-importing
+// the same orders never double-counts stock.
+// ---------------------------------------------------------------------------
+export function importGuardBatch(batch, { imageBase = '/guards/' } = {}) {
+  const s = state;
+  if (!batch || !Array.isArray(batch.designs)) throw new Error('Not a Daybreak guard import file.');
+  const t = now();
+  let products = [...s.products];
+  let units = [...s.units];
+  const seenRefs = new Set(units.flatMap((u) => u.sourceRefs || []));
+  const summary = { newDesigns: 0, newFinishes: 0, addedUnits: 0, skippedLines: 0 };
+  for (const d of batch.designs) {
+    let prod = products.find((p) => p.type === 'guard' && p.guardKey === d.key);
+    if (!prod) {
+      prod = {
+        id: 'p-' + uid(), type: 'guard', guardKey: d.key, name: d.name, pokemon: d.pokemon || '', set: d.set || '', number: '',
+        language: '', design: d.card, artwork: d.set || '', colour: '', style: '', compatibility: 'PSA slabs (standard holder)',
+        description: d.description || '', images: [], compatibleGuardIds: [], featured: false, createdAt: t, draft: true, source: batch.source || 'Taobao import', notes: (d.flags || []).join('; '),
+      };
+      products = [prod, ...products];
+      summary.newDesigns++;
+    }
+    for (const v of d.variants) {
+      const refs = (v.sources || []).map((x) => `${x.orderId}:${x.line}`);
+      const fresh = (v.sources || []).filter((x) => !seenRefs.has(`${x.orderId}:${x.line}`));
+      summary.skippedLines += refs.length - fresh.length;
+      const addQty = fresh.reduce((a, x) => a + x.qty, 0);
+      if (!addQty) continue;
+      fresh.forEach((x) => seenRefs.add(`${x.orderId}:${x.line}`));
+      const img = { url: imageBase + v.image, source: 'Daybreak render from 纸牌屋 product photo', label: `${v.border} finish`, original: v.originalUrl || null };
+      const existing = units.find((u) => u.productId === prod.id && u.variant === v.border && u.status !== 'archived');
+      if (existing) {
+        units = units.map((u) => (u === existing ? { ...u, qty: u.qty + addQty, status: 'available', sourceRefs: [...(u.sourceRefs || []), ...fresh.map((x) => `${x.orderId}:${x.line}`)], updatedAt: t, labelPrintedAt: null } : u));
+      } else {
+        const sku = nextSku({ ...s, units }, 'guard');
+        units = [{
+          id: 'u-' + uid(), productId: prod.id, sku, qty: addQty, status: 'available', published: false, condition: 'New', grade: '', cert: '', certVerified: false,
+          variant: v.border, colour: v.border, style: v.gradient ? 'Gradient' : 'Solid', gradient: !!v.gradient, cost: v.cost, ask: v.ask, market: null, locationId: null, notes: v.flag || '', negotiable: false,
+          images: [img], sourceRefs: fresh.map((x) => `${x.orderId}:${x.line}`), sources: fresh, label: v.label,
+          createdAt: t, updatedAt: t, acquiredAt: fresh[0]?.orderDate ? new Date(fresh[0].orderDate).toISOString() : t, labelPrintedAt: null, reservations: [],
+        }, ...units];
+        summary.newFinishes++;
+      }
+      if (!prod.images.length) products = products.map((p) => (p.id === prod.id ? (prod = { ...p, images: [img] }) : p));
+      summary.addedUnits += addQty;
+    }
+  }
+  commit({ ...s, products, units }, { action: 'guards.import', entity: 'batch', entityId: batch.batchId || 'batch', detail: `${summary.addedUnits} units, ${summary.newDesigns} new designs, ${summary.skippedLines} lines already imported` });
+  return summary;
+}
+
+/** Quick sale from the Guards screen: one unit at asking price, paid in cash/card. */
+export function quickSell(unitId, method = 'cash') {
+  const u = unitById(state, unitId);
+  if (!u) throw new Error('Item not found');
+  return recordTransaction({ kind: 'sale', channel: 'pos', lines: [{ unitId, qty: 1, price: u.ask }], payments: [{ method, amount: u.ask }], notes: 'Quick sale (Guards)' });
+}
+
+// ---------------------------------------------------------------------------
+// Shopper actions: local in preview/admin mode, server functions on the live shop
+// ---------------------------------------------------------------------------
+const live = () => REMOTE && mode !== 'admin';
+
+/** Hold stock for a shopper. Returns { ok, until } or { ok: false, errors } (a Promise on the live shop). */
+export function reserve(items, holder, minutes) {
+  if (!live()) return reserveLocal(items, holder, minutes);
+  return rpc('reserve_units', { p_holder: holder, p_items: items, p_minutes: minutes ?? null })
+    .then((r) => { refreshStore(); return r; })
+    .catch((e) => ({ ok: false, errors: [{ message: e.message }] }));
+}
+export function release(holder) {
+  if (!live()) return releaseLocal(holder);
+  rpc('release_units', { p_holder: holder }).then(refreshStore).catch(() => {});
+}
+/** Place an online order. On the live shop prices and totals are recalculated by the server. */
+export function createOrder(args) {
+  if (!live()) return createOrderLocal(args);
+  const body = { items: args.items.map((i) => ({ unitId: i.unitId, qty: i.qty })), customer: args.customer, shippingMethod: args.shippingMethod,
+    discountCode: args.discountCode, payment: { provider: args.payment?.provider === 'stripe' ? 'stripe' : 'bank_transfer' } };
+  return rpc('place_order', { p_holder: args.holder, p_order: body }).then((order) => {
+    state = { ...state, orders: [order, ...state.orders.filter((o) => o.id !== order.id)] };
+    persist(); notify(); refreshStore();
+    return order;
+  });
+}
+export function addNewsletter(email) {
+  if (!live()) return addNewsletterLocal(email);
+  return rpc('join_newsletter', { p_email: email });
+}
+/** Look up an active discount code. Returns the discount or null (a Promise on the live shop). */
+export function checkDiscount(code, subtotal) {
+  if (!live()) return state.settings.discounts.find((x) => x.active && x.code.toUpperCase() === code.trim().toUpperCase()) || null;
+  return rpc('check_discount', { p_code: code, p_subtotal: subtotal }).catch(() => null);
 }

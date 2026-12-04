@@ -128,13 +128,13 @@ function Footer() {
           <div>
             <h6>New arrivals, first</h6>
             <p style={{ fontSize: 14, color: 'rgba(242,232,206,0.8)', maxWidth: 340 }}>Occasional letters when notable pieces arrive. Nothing more.</p>
-            <form className="news" onSubmit={(e) => { e.preventDefault(); if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter a valid email', 'err'); addNewsletter(email); setEmail(''); toast('Thank you. You are on the list.'); }}>
+            <form className="news" onSubmit={(e) => { e.preventDefault(); if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter a valid email', 'err'); Promise.resolve(addNewsletter(email)).catch(() => {}); setEmail(''); toast('Thank you. You are on the list.'); }}>
               <input className="input" type="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Newsletter email" />
               <button className="btn outline-cream sm">Join</button>
             </form>
           </div>
         </div>
-        <div className="legal"><span>© {new Date().getFullYear()} {biz.name} · Sydney · Est. 2026 · Prices in AUD</span><span>Pokémon is a trademark of Nintendo, Creatures and GAME FREAK. Daybreak is not affiliated with The Pokémon Company.</span></div>
+        <div className="legal"><span>© {new Date().getFullYear()} {biz.name} · Sydney · Est. 2026 · Prices in AUD</span><span style={{ maxWidth: 720 }}>Daybreak Collectibles is an independent retailer. Our Extended Art Guards are unofficial fan accessories and are not affiliated with, endorsed, sponsored, or specifically approved by Nintendo, Creatures, GAME FREAK or The Pokémon Company International, Inc. Pokémon and all associated trademarks are © 1995–{new Date().getFullYear()} Nintendo.</span></div>
       </div>
     </footer>
   );
