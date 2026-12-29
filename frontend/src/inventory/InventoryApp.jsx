@@ -11,6 +11,7 @@ import QuickScan from './QuickScan';
 import AddStock from './AddStock';
 import Export from './Transfer';
 import { today } from './saleMath';
+import { LeftFromShows, OnlineOrders, OnlineStoreSettings } from './OnlineStore';
 import { Stock, Editor, Expenses } from './Stock';
 import './inventory.css';
 
@@ -105,6 +106,10 @@ export default function InventoryApp() {
     saveShow,
     deleteShow,
     saveSettings,
+    saveOnline,
+    packForShow,
+    releaseFromShow,
+    markPosted,
   } = useWorkspace();
   const setGuard = (message) => {
     guard.current = message;
@@ -143,6 +148,10 @@ export default function InventoryApp() {
     saveShow,
     deleteShow,
     saveSettings,
+    saveOnline,
+    packForShow,
+    releaseFromShow,
+    markPosted,
     sell,
     editItem: setModal,
     bulk: ids => setModal({ bulkIds: ids }),
@@ -225,7 +234,10 @@ export default function InventoryApp() {
               )}
             </div>
             {tab === 'Inventory' && <Summary {...props} />}
+            {tab === 'Inventory' && <LeftFromShows {...props} />}
             {tab === 'Inventory' && <Stock {...props} edit={setModal} />}
+            {tab === 'Sales' && <OnlineOrders {...props} />}
+            {tab === 'Settings' && <OnlineStoreSettings key={data.online.notice} {...props} />}
             {Page && <Page {...props} />}
             {tab === 'Settings' && <Preferences {...props}/>}
             {tab === 'Settings' && (

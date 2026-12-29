@@ -8,6 +8,7 @@ import ProductPage from './store/ProductPage.jsx';
 import Sets from './store/Sets.jsx';
 import Checkout from './store/Checkout.jsx';
 import OrderPage from './store/OrderPage.jsx';
+import OrderConfirmed from './store/OrderConfirmed.jsx';
 import Account from './store/Account.jsx';
 import { About, Contact, ShippingReturns, Terms, Privacy, NotFound } from './store/InfoPages.jsx';
 import AdminApp from './admin/AdminApp.jsx';
@@ -43,6 +44,7 @@ export default function App() {
           <Route path="sets" element={<Sets />} />
           <Route path="item/:unitId" element={<ProductPage />} />
           <Route path="checkout" element={<Checkout />} />
+          <Route path="order-confirmed" element={<OrderConfirmed />} />
           <Route path="order/:orderId" element={<OrderPage />} />
           <Route path="account" element={<Account />} />
           <Route path="about" element={<About />} />

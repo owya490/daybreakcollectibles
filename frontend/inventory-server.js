@@ -115,6 +115,7 @@ function attachIncomingToSales(salesRows, mappedItems) {
       fee: Number(row.unit_fee),
       payment: row.payment_method,
       photoPath: row.photo_path ?? null,
+      onlineOrderId: row.online_order_id ?? null,
     };
     if (incoming?.length || row.payment_method === 'trade' || row.payment_method === 'mixed') {
       sale.incoming = incoming || [];
@@ -225,6 +226,39 @@ export function inventoryServer(mode) {
     return { items, sales };
   }
 
+  async function fetchOnline(headers) {
+    const [[store], listings, showStock, orders] = await Promise.all([
+      restJson('/rest/v1/online_store?select=is_open,notice', { headers }),
+      restAll('/rest/v1/online_listings?select=id,unit_amount,available&order=id', headers),
+      restAll('/rest/v1/show_stock?select=item_id,show_id,qty&order=item_id', headers),
+      restJson(
+        '/rest/v1/online_orders?select=*,items:online_order_items(name,sku,qty,unit_amount)' +
+          '&status=in.(paid,posted,refund_due,refunded)&order=paid_at.desc&limit=200',
+        { headers },
+      ),
+    ]);
+    return {
+      isOpen: store.is_open,
+      notice: store.notice,
+      listings: Object.fromEntries(
+        listings.map((row) => [row.id, { price: row.unit_amount / 100, available: row.available }]),
+      ),
+      showStock: showStock.map((row) => ({ itemId: row.item_id, showId: row.show_id, qty: row.qty })),
+      orders: orders.map((row) => ({
+        id: row.id,
+        number: row.number,
+        status: row.status,
+        paidAt: row.paid_at,
+        customer: row.customer,
+        shipping: row.shipping_name,
+        total: row.total_amount / 100,
+        refunded: row.refunded_amount / 100,
+        tracking: row.tracking,
+        items: row.items,
+      })),
+    };
+  }
+
   async function uploadTradePhoto(saleId, dataUrl, token) {
     const buffer = parseJpegDataUrl(dataUrl);
     const photoPath = `${saleId}/${crypto.randomUUID()}.jpg`;
@@ -298,14 +332,69 @@ export function inventoryServer(mode) {
 
         // GET /api/personal-inventory -> load full workspace from 4 tables
         if ((reqPath === '/' || reqPath === '') && req.method === 'GET') {
-          const [{ items, sales }, showRows, settingsRows] = await Promise.all([
+          const [{ items, sales }, showRows, settingsRows, online] = await Promise.all([
             fetchItemsAndSales(headers),
             restJson('/rest/v1/shows?select=*&order=event_date.desc,created_at.desc', { headers }),
             restJson('/rest/v1/settings?id=eq.main&select=*', { headers }),
+            fetchOnline(headers),
           ]);
           const shows = showRows.map(mapShowFromDb);
           const settings = mapSettingsFromDb(settingsRows[0]);
-          return send(200, { items, shows, sales, ...settings });
+          return send(200, { items, shows, sales, online, ...settings });
+        }
+
+        // GET /api/personal-inventory/online -> online store status, listings, show holds and orders
+        if (reqPath === '/online' && req.method === 'GET') {
+          return send(200, await fetchOnline(headers));
+        }
+
+        // PATCH /api/personal-inventory/online -> open or close the store, change its notice
+        if (reqPath === '/online' && req.method === 'PATCH') {
+          const { isOpen, notice } = await readJsonBody(req);
+          await restJson('/rest/v1/online_store?id=eq.main', {
+            method: 'PATCH',
+            headers: { ...headers, Prefer: 'return=minimal' },
+            body: { is_open: Boolean(isOpen), notice: String(notice ?? '').trim() },
+          });
+          return send(200, await fetchOnline(headers));
+        }
+
+        // POST /api/personal-inventory/show-stock -> take labelled copies off the online store
+        if (reqPath === '/show-stock' && req.method === 'POST') {
+          const { showId, items } = await readJsonBody(req);
+          if (!uuidPattern.test(showId || '') || !Array.isArray(items)) return send(400, 'Invalid show stock.');
+          const packed = await restJson('/rest/v1/rpc/pack_for_show', {
+            method: 'POST',
+            headers,
+            body: { p_show_id: showId, p_items: items },
+          });
+          return send(200, { packed });
+        }
+
+        // POST /api/personal-inventory/show-stock/release -> put copies back online
+        if (reqPath === '/show-stock/release' && req.method === 'POST') {
+          const { showId, itemId } = await readJsonBody(req);
+          if (!uuidPattern.test(showId || '') || (itemId && !uuidPattern.test(itemId))) {
+            return send(400, 'Invalid show stock.');
+          }
+          await restJson(`/rest/v1/show_stock?show_id=eq.${showId}${itemId ? `&item_id=eq.${itemId}` : ''}`, {
+            method: 'DELETE',
+            headers: { ...headers, Prefer: 'return=minimal' },
+          });
+          return send(200, { ok: true });
+        }
+
+        // POST /api/personal-inventory/orders/:id/posted -> mark a paid order as sent
+        const postedMatch = /^\/orders\/([^/]+)\/posted$/.exec(reqPath);
+        if (postedMatch && req.method === 'POST') {
+          if (!uuidPattern.test(postedMatch[1])) return send(400, 'Invalid order id.');
+          const { tracking } = await readJsonBody(req);
+          await restJson(`/rest/v1/online_orders?id=eq.${postedMatch[1]}&status=eq.paid`, {
+            method: 'PATCH',
+            headers: { ...headers, Prefer: 'return=minimal' },
+            body: { status: 'posted', tracking: String(tracking ?? '').trim(), posted_at: new Date().toISOString() },
+          });
+          return send(200, { ok: true });
         }
 
         // POST /api/personal-inventory/photos -> upload trade photo to Storage

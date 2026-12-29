@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Sales } from './Sales';
 import { today, totals, tradeSummary } from './saleMath';
 import { money } from './pricing';
+import { heldForShow } from './showStock';
 
 function CostList({ rows, update }) {
   const change = (i, field, value) => update(rows.map((row, index) => (i === index ? { ...row, [field]: value } : row)));
@@ -37,6 +38,37 @@ function CostList({ rows, update }) {
         </button>
       </div>
     </>
+  );
+}
+
+function GoingToShow({ show, items, sales, online, releaseFromShow }) {
+  const held = heldForShow(online.showStock, sales, show.id);
+  if (!held.length) return <p>Print or save labels for this show and those cards come off the online store.</p>;
+  const units = held.reduce((sum, row) => sum + row.qty, 0);
+  const release = (itemId) => releaseFromShow(show.id, itemId).catch(() => {});
+  return (
+    <details>
+      <summary>{units} {units === 1 ? 'card' : 'cards'} set aside for this show</summary>
+      <ul className="ims-tool-list">
+        {held.map(({ itemId, qty }) => {
+          const name = items.find((item) => item.id === itemId)?.name;
+          return (
+            <li key={itemId}>
+              <span>{qty} × {name}</span>
+              <button type="button" aria-label={`Put ${name} back online`} onClick={() => release(itemId)}>Put back online</button>
+            </li>
+          );
+        })}
+      </ul>
+      <button
+        type="button"
+        onClick={() => {
+          if (confirm(`Put all ${units} unsold ${units === 1 ? 'card' : 'cards'} back on the online store?`)) release();
+        }}
+      >
+        Put all unsold cards back online
+      </button>
+    </details>
   );
 }
 
@@ -151,6 +183,7 @@ export function Shows(props) {
             </div>
           ))}
         </dl>
+        <GoingToShow {...props} show={show} />
         {rows.length > 0 && (
           <div>
             <button aria-expanded={listing} onClick={() => setListing(!listing)}>

@@ -15,6 +15,7 @@ The migrations in this folder belong only to the inventory project. Data is stor
 - **Add stock** takes a single item or a batch. Batch rows can be filled from CSV or XLSX with Name, SKU, Category, Qty, Cost/Item, Market and Price. A row matching a SKU in stock adds to its quantity and averages the buy cost.
 - **Collectr import**: choose a Collectr export in the same place. Each graded card becomes its own item. Importing a newer export updates costs, market prices and card details, and keeps your sale prices and stock counts. To add cert numbers, put them in a `Cert` column and import the file again (separate several with commas). Nothing is ever deleted by an import.
 - **Card show mode** swaps the Inventory tab for Shows and Labels. Sales and Settings stay. Scans count towards today's show, or the one picked with "Sell at this show" (for that day only).
+- **Online store**: see [STRIPE.md](STRIPE.md). Making a label for a show takes that card off the online store.
 - **Sales > Generate report** summarises a period and downloads it as CSV.
 - Record cash sales, trades, and part-trade + cash transactions with optional trade reference photos stored in Supabase Storage. Inventory sales deduct stock immediately on save and restore on void. Traded-in items can be added with pending buy cost (`cost: null`) and allocated later from Inventory.
 - Prices are AUD. Buy cost is entered directly. Selling costs can be flat per item or a percentage of sale price. Collectr is imported from a file, not synced.

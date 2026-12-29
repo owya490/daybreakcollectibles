@@ -7,7 +7,7 @@ import { useShop } from './shop.jsx';
 import { useHeaderState, useSmoothScroll } from '../lib/motion.js';
 import { useDB, listings, hasDemoData, addNewsletter } from '../data/db.js';
 import { matches, metaLine } from './ProductTile.jsx';
-import { aud, cls } from '../lib/util.js';
+import { aud, cls, gradeOf } from '../lib/util.js';
 
 export const JP = { slab: '鑑定品', single: 'シングル', sealed: '未開封', guard: 'アートガード', new: '新着', about: '物語', sets: 'セット' };
 
@@ -57,7 +57,7 @@ function SearchOverlay({ onClose }) {
         {results.map((l, i) => (
           <a key={l.unitId} href="#" className={'res' + (i === hl ? ' hl' : '')} onClick={(e) => { e.preventDefault(); go(`/item/${l.unitId}`); }}>
             <ProductImage product={l} compact />
-            <div style={{ minWidth: 0 }}><div className="nm truncate">{l.name}{l.grade ? `, PSA ${l.grade}` : ''}</div><div className="eyebrow muted truncate" style={{ marginTop: 2 }}>{metaLine(l)}{l.language ? ` · ${l.language}` : ''}</div></div>
+            <div style={{ minWidth: 0 }}><div className="nm truncate">{l.name}{l.grade ? `, ${gradeOf(l)}` : ''}</div><div className="eyebrow muted truncate" style={{ marginTop: 2 }}>{metaLine(l)}{l.language ? ` · ${l.language}` : ''}</div></div>
             <span className="small">{aud(l.ask)}</span>
           </a>
         ))}
@@ -88,7 +88,7 @@ function CartDrawer() {
         <div className="cline" key={l.unitId}>
           <Link to={`/item/${l.unitId}`} onClick={() => shop.setCartOpen(false)}><ProductImage product={l.product} compact /></Link>
           <div style={{ minWidth: 0 }}>
-            <div className="nm">{l.product.name}{l.unit.grade ? `, PSA ${l.unit.grade}` : ''}</div>
+            <div className="nm">{l.product.name}{l.unit.grade ? `, ${gradeOf(l.unit)}` : ''}</div>
             <div className="eyebrow muted" style={{ marginTop: 4 }}>{l.product.set}{l.unit.condition && l.product.type !== 'slab' ? ` · ${l.unit.condition}` : ''}</div>
             {l.problem && <div className="err tiny">{l.problem}</div>}
             {l.unit.qty > 1 && !l.problem?.startsWith('Sold') && (
@@ -139,6 +139,7 @@ function Footer() {
 export default function StoreLayout() {
   const shop = useShop();
   const demo = useDB(hasDemoData);
+  const notice = useDB((s) => s.online?.notice);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const loc = useLocation();
@@ -149,7 +150,7 @@ export default function StoreLayout() {
   return (
     <div className={cls('store', head.hidden && 'head-away')}>
       <div className="announce">
-        {demo ? <><span className="long">Preview with sample inventory<span className="dot" />Listings shown are demonstration records, not Daybreak stock<span className="dot" /></span><span className="short">Preview · sample inventory<span className="dot" /></span><Link to="/admin/settings">Manage</Link></>
+        {notice ? notice : demo ? <><span className="long">Preview with sample inventory<span className="dot" />Listings shown are demonstration records, not Daybreak stock<span className="dot" /></span><span className="short">Preview · sample inventory<span className="dot" /></span><Link to="/admin/settings">Manage</Link></>
           : <>Buy<span className="dot" />Sell<span className="dot" />Trade<span className="dot" />Sydney card shows & online</>}
       </div>
       <header className={cls('s-header', home && 'on-home', head.over && 'over')}>

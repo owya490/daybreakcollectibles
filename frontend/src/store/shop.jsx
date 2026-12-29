@@ -35,6 +35,7 @@ export function ShopProvider({ children }) {
     },
     setQty(unitId, qty) { setCart((c) => (qty <= 0 ? c.filter((x) => x.unitId !== unitId) : c.map((x) => (x.unitId === unitId ? { ...x, qty } : x)))); },
     remove(unitId) { setCart((c) => c.filter((x) => x.unitId !== unitId)); },
+    removeMany(unitIds) { setCart((c) => c.filter((x) => !unitIds.includes(x.unitId))); },
     clear() { setCart([]); },
     toggleWish(unitId) { setWish((w) => (w.includes(unitId) ? w.filter((x) => x !== unitId) : [...w, unitId])); },
     inCart: (unitId) => cart.some((c) => c.unitId === unitId),

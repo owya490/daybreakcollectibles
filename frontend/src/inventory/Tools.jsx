@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LabelPreview } from './LabelPreview';
 import { labelSizes } from './labelImage';
+import { nextShow } from './showStock';
+import { today } from './saleMath';
 import './tools.css';
 
 const dollars = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' });
@@ -10,7 +12,7 @@ const priceChoices = { market: 'Market', price: 'Price', percent: '% of market',
 
 const emptyLabel = { name: '', sku: '', price: '' };
 
-export function Labels({ items, saveItem, selectedIds = [] }) {
+export function Labels({ items, shows, currentId, saveItem, packForShow, selectedIds = [] }) {
   const [query, setQuery] = useState('');
   const [counts, setCounts] = useState(() => Object.fromEntries(selectedIds.map(id => [id, 1])));
   const [printing, setPrinting] = useState(false);
@@ -20,6 +22,7 @@ export function Labels({ items, saveItem, selectedIds = [] }) {
   const [prices, setPrices] = useState({});
   const [custom, setCustom] = useState(emptyLabel);
   const [message, setMessage] = useState('');
+  const [showId, setShowId] = useState(() => nextShow(shows, currentId, today()));
   const previewRef = useRef(null);
 
   useEffect(() => {
@@ -27,6 +30,22 @@ export function Labels({ items, saveItem, selectedIds = [] }) {
     setCounts(Object.fromEntries(selectedIds.map((id) => [id, 1])));
     previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [selectedIds]);
+
+  // A label means the card is going to the show, so it comes off the online store.
+  async function labelled(list) {
+    if (!showId) return;
+    const name = shows.find((show) => show.id === showId)?.name;
+    try {
+      const packed = await packForShow(showId, list.map((item) => ({ itemId: item.id, qty: counts[item.id] })));
+      const short = packed.filter((row) => row.packed < row.requested);
+      const names = short.map((row) => items.find((item) => item.id === row.itemId)?.name).join(', ');
+      setMessage(short.length
+        ? `Someone is buying ${names} online right now, so leave it out until that finishes.`
+        : `Set aside for ${name} and taken off the online store.`);
+    } catch (err) {
+      setMessage(`The labels are ready, but the cards are still on the online store. ${err.message}`);
+    }
+  }
 
   const visible = items.filter((item) =>
     [item.name, item.sku, item.category].some((value) =>
@@ -111,12 +130,20 @@ export function Labels({ items, saveItem, selectedIds = [] }) {
             type="button"
             className="primary"
             disabled={!total || printing}
-            onClick={() => setPrinting(true)}
+            onClick={() => { setPrinting(true); labelled(selected); }}
           >
             Print Labels{total ? ` (${total})` : ''}
           </button>
         </div>
+        {message && <p role="status">{message}</p>}
         <div className="ims-tool-fields">
+          <label>
+            Going to
+            <select value={showId} onChange={(event) => setShowId(event.target.value)}>
+              {shows.map((show) => <option key={show.id} value={show.id}>{show.name} · {show.date}</option>)}
+              <option value="">Not a show (stays online)</option>
+            </select>
+          </label>
           <label>
             Search inventory
             <input
@@ -230,7 +257,7 @@ export function Labels({ items, saveItem, selectedIds = [] }) {
         )}
       </section>
       <section className="panel" ref={previewRef}>
-        <LabelPreview {...previewProps}/>
+        <LabelPreview {...previewProps} onLabelled={labelled}/>
       </section>
       <section className="panel">
         <h2>Custom Label</h2>
@@ -263,7 +290,6 @@ export function Labels({ items, saveItem, selectedIds = [] }) {
           </label>
           <button className="primary">Add to Inventory</button>
         </form>
-        {message && <p role="status">{message}</p>}
       </section>
       {printing &&
         createPortal(

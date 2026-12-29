@@ -5,7 +5,7 @@ import { Drawer, Empty } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import ProductTile, { matches, isNew } from './ProductTile.jsx';
 import { useShop } from './shop.jsx';
-import { TYPE_LABEL, cls } from '../lib/util.js';
+import { TYPE_LABEL, gradeOf, cls } from '../lib/util.js';
 
 const FACETS = {
   slab: [['pokemon', 'Pokémon'], ['grade', 'PSA grade'], ['language', 'Language'], ['set', 'Set'], ['era', 'Release era'], ['rarity', 'Rarity']],
@@ -20,7 +20,7 @@ const MODE_TITLES = { new: ['New Arrivals', 'Added to the case in the last 30 da
 
 const CATS = [['Everything', '/shop', null], ['PSA Slabs', '/psa-slabs', 'slab'], ['Singles', '/singles', 'single'], ['Sealed', '/sealed', 'sealed'], ['Art Guards', '/extended-art-guards', 'guard']];
 
-const val = (l, key) => (key === 'type' ? TYPE_LABEL[l.type] : key === 'grade' ? (l.grade ? `PSA ${l.grade}` : '') : l[key] ? String(l[key]) : '');
+const val = (l, key) => (key === 'type' ? TYPE_LABEL[l.type] : key === 'grade' ? (l.grade ? gradeOf(l) : '') : l[key] ? String(l[key]) : '');
 
 export default function Catalog({ type, mode }) {
   const s = useDB();

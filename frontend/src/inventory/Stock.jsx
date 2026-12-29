@@ -25,7 +25,7 @@ const orders = {
   least: 'Lowest profit',
 };
 
-export function Stock({ items, edit, deleteItems, fees, sell, bulk }) {
+export function Stock({ online, items, edit, deleteItems, fees, sell, bulk }) {
   const [q, query] = useState('');
   const [cat, filter] = useState('');
   const [order, sort] = useState('latest');
@@ -184,6 +184,11 @@ export function Stock({ items, edit, deleteItems, fees, sell, bulk }) {
                         {[item.sku, item.details?.set, item.details?.cert && `Cert ${item.details.cert}`].filter(Boolean).join(' · ')}
                         {item.tradeSaleId && <span className="trade-tag">Trade-in</span>}
                       </small>
+                      {online.listings[item.id] && (
+                        <small>
+                          {online.listings[item.id].available} online at {money(online.listings[item.id].price)}
+                        </small>
+                      )}
                     </td>
                     <td>
                       <span className="category">{item.category}</span>

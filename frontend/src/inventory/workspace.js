@@ -76,6 +76,7 @@ export function useWorkspace() {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(0);
   const queue = useRef(Promise.resolve());
+  const writes = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -93,6 +94,30 @@ export function useWorkspace() {
     };
   }, []);
 
+  // Online sales arrive without anyone touching this page. Skip the result if something was saved
+  // here meanwhile, because it may be older than what is on screen.
+  async function refresh(path, apply) {
+    const before = writes.current;
+    try {
+      const fresh = await apiFetch(path);
+      if (before === writes.current) setData((prev) => (prev ? apply(prev, fresh) : prev));
+    } catch {
+      // The next refresh or save will report a lost connection.
+    }
+  }
+
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === 'visible') refresh('', (_, fresh) => normalizeWorkspace(fresh));
+    };
+    const timer = setInterval(check, 60000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, []);
+
   useEffect(() => {
     if (!pending) return;
     const warn = (e) => {
@@ -105,11 +130,14 @@ export function useWorkspace() {
 
   function enqueue(task) {
     setPending((n) => n + 1);
+    writes.current += 1;
     const run = queue.current.then(task, task);
     queue.current = run.catch(() => {});
     return run
       .then((result) => {
+        writes.current += 1;
         setError('');
+        refresh('/online', (prev, online) => ({ ...prev, online }));
         return result;
       })
       .catch((err) => {
@@ -279,6 +307,18 @@ export function useWorkspace() {
     });
   }
 
+  const saveOnline = (patch) =>
+    enqueue(async () => {
+      const online = await apiFetch('/online', { method: 'PATCH', body: patch });
+      setData((prev) => (prev ? { ...prev, online } : prev));
+    });
+  const packForShow = (showId, items) =>
+    enqueue(async () => (await apiFetch('/show-stock', { method: 'POST', body: { showId, items } })).packed);
+  const releaseFromShow = (showId, itemId) =>
+    enqueue(() => apiFetch('/show-stock/release', { method: 'POST', body: { showId, itemId } }));
+  const markPosted = (orderId, tracking) =>
+    enqueue(() => apiFetch(`/orders/${orderId}/posted`, { method: 'POST', body: { tracking } }));
+
   return {
     data,
     pending,
@@ -294,5 +334,9 @@ export function useWorkspace() {
     saveShow,
     deleteShow,
     saveSettings,
+    saveOnline,
+    packForShow,
+    releaseFromShow,
+    markPosted,
   };
 }

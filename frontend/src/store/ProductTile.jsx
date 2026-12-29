@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import CardArt from './CardArt.jsx';
 import { useShop } from './shop.jsx';
 import { useReveal } from '../lib/motion.js';
-import { aud, cls, LANG_SHORT, TYPE_LABEL } from '../lib/util.js';
+import { aud, cls, LANG_SHORT, gradeOf, typeLabel } from '../lib/util.js';
 
 export const isNew = (l, days = 14) => Date.now() - new Date(l.createdAt).getTime() < days * 86400000;
 
@@ -13,7 +13,7 @@ export function metaLine(l) {
 }
 
 export function searchText(l) {
-  return [l.name, l.pokemon, l.set, l.setCode, l.number, l.cert, l.sku, l.language, l.variant, l.rarity, l.productType, l.design, l.artwork, l.colour, l.grade && `psa ${l.grade}`].filter(Boolean).join(' ').toLowerCase();
+  return [l.name, l.pokemon, l.set, l.setCode, l.number, l.cert, l.sku, l.language, l.variant, l.rarity, l.productType, l.design, l.artwork, l.colour, l.grade && gradeOf(l)].filter(Boolean).join(' ').toLowerCase();
 }
 export function matches(l, q) {
   if (!q) return true;
@@ -22,7 +22,7 @@ export function matches(l, q) {
 }
 
 const detail = (l) => {
-  if (l.type === 'slab') return ['Grade', `PSA ${l.grade}`];
+  if (l.type === 'slab') return ['Grade', gradeOf(l)];
   if (l.type === 'single') return ['Condition', l.condition];
   if (l.type === 'guard') return ['Finish', l.finishes > 1 ? `${l.finishes} finishes` : l.variant];
   return ['Condition', l.condition || 'Factory sealed'];
@@ -39,7 +39,7 @@ export default function ProductTile({ l }) {
     <Link ref={ref} to={`/item/${l.unitId}`} className={cls('ptile', sold && 'sold')}>
       <div className="well"><CardArt l={l} /></div>
       <div className="cap">
-        <div className="lot truncate">{TYPE_LABEL[l.type]}{l.language && l.type !== 'guard' ? ` · ${LANG_SHORT[l.language] || l.language}` : ''}</div>
+        <div className="lot truncate">{typeLabel(l)}{l.language && l.type !== 'guard' ? ` · ${LANG_SHORT[l.language] || l.language}` : ''}</div>
         <div className="nm truncate" title={name}>{name}</div>
         <div className="sub truncate">{metaLine(l) || 'Daybreak'}</div>
         <div className="k">{label}</div>

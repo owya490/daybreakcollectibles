@@ -7,7 +7,7 @@ import ProductTile from './ProductTile.jsx';
 import Rail from './Rail.jsx';
 import CardArt, { isScan } from './CardArt.jsx';
 import { useShop } from './shop.jsx';
-import { aud, cls, TYPE_LABEL, TYPE_PATH, fmtDate } from '../lib/util.js';
+import { aud, cls, gradeOf, typeLabel, TYPE_PATH, fmtDate } from '../lib/util.js';
 
 export default function ProductPage() {
   const { unitId } = useParams();
@@ -37,7 +37,7 @@ export default function ProductPage() {
   const ship = s.settings.shipping.filter((x) => x.active);
 
   const spec = {
-    slab: [['Pokémon', product.pokemon], ['Set', product.set], ['Card number', product.number], ['Language', product.language], ['PSA grade', unit.grade], ['Certification', unit.cert], ['Rarity', product.rarity], ['Variant', product.variant], ['Era', product.era]],
+    slab: [['Pokémon', product.pokemon], ['Set', product.set], ['Card number', product.number], ['Language', product.language], ['Grade', gradeOf(unit)], ['Certification', unit.cert], ['Rarity', product.rarity], ['Variant', product.variant], ['Era', product.era]],
     single: [['Pokémon', product.pokemon], ['Set', product.set], ['Card number', product.number], ['Language', product.language], ['Rarity', product.rarity], ['Variant', product.variant], ['Condition', unit.condition], ['Quantity available', avail]],
     sealed: [['Product type', product.productType], ['Set', product.set], ['Language', product.language], ['Release year', product.releaseYear], ['Condition', unit.condition], ['Quantity available', avail]],
     guard: [['Artwork', product.design], ['From', product.artwork], ['Border', unit.variant || product.colour], ['Finish', unit.style || product.style], ['Fits', product.compatibility || 'PSA slabs (standard holder)'], ['Card', 'Not included'], ['Stock', avail > 0 ? `${avail} available` : 'Sold out']],
@@ -47,7 +47,7 @@ export default function ProductPage() {
   return (
     <div className="pdp-page">
       <div className="crumbs wide">
-        <Link to="/">Home</Link><span>/</span><Link to={`/${TYPE_PATH[product.type]}`}>{TYPE_LABEL[product.type]}</Link><span>/</span><span>{product.name}</span>
+        <Link to="/">Home</Link><span>/</span><Link to={`/${TYPE_PATH[product.type]}`}>{typeLabel({ ...unit, type: product.type })}</Link><span>/</span><span>{product.name}</span>
       </div>
       <div className="pdp">
         <div className="pdp-gallery">
@@ -62,13 +62,14 @@ export default function ProductPage() {
 
         <div className="pdp-info">
           <div className="kicker label">
-            <span>{TYPE_LABEL[product.type]}</span>
+            <span>{typeLabel({ ...unit, type: product.type })}</span>
             {product.language && <span>{product.language}</span>}
             {product.demo && <span className="badge grey">Sample</span>}
           </div>
           <h1 style={{ marginTop: 14 }}>{product.name}</h1>
-          <p className="sub">{[product.set, product.number].filter(Boolean).join(', ')}{unit.grade ? ` · PSA ${unit.grade}` : ''}</p>
+          <p className="sub">{[product.set, product.number].filter(Boolean).join(', ')}{unit.grade ? ` · ${gradeOf(unit)}` : ''}</p>
           <div className="pdp-price">{aud(unit.ask)}</div>
+          {unit.online && <p className="tiny muted">Online price, including our cost of taking payment online.</p>}
           <div className="pdp-status">
             <span><span className={cls('dot', status[0])} />{status[1]}</span>
             {unit.negotiable && !sold && <span>Negotiable at shows</span>}
@@ -110,8 +111,8 @@ export default function ProductPage() {
           {product.type !== 'guard' && otherCopies.length > 0 && (
             <details className="acc" open><summary>Other copies of this card</summary>
               <div className="copies" style={{ marginTop: 0 }}>
-                <Link to={`/item/${unit.id}`} className="on"><span>{unit.grade ? `PSA ${unit.grade}` : unit.condition} · viewing</span><span>{aud(unit.ask)}</span></Link>
-                {otherCopies.map((c) => <Link key={c.unitId} to={`/item/${c.unitId}`}><span>{c.grade ? `PSA ${c.grade}` : c.condition}{c.available <= 0 ? ' · sold' : ''}</span><span>{aud(c.ask)}</span></Link>)}
+                <Link to={`/item/${unit.id}`} className="on"><span>{unit.grade ? gradeOf(unit) : unit.condition} · viewing</span><span>{aud(unit.ask)}</span></Link>
+                {otherCopies.map((c) => <Link key={c.unitId} to={`/item/${c.unitId}`}><span>{c.grade ? gradeOf(c) : c.condition}{c.available <= 0 ? ' · sold' : ''}</span><span>{aud(c.ask)}</span></Link>)}
               </div>
             </details>
           )}

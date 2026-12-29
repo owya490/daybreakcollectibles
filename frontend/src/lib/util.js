@@ -43,6 +43,9 @@ export const cls = (...a) => a.filter(Boolean).join(' ');
 export const slug = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-');
 
 export const TYPE_LABEL = { slab: 'PSA Slab', single: 'Raw Single', sealed: 'Sealed', guard: 'Extended Art Guard' };
+/** Slabs from other graders must never be described as PSA. */
+export const gradeOf = (x) => `${x.grader || 'PSA'} ${x.grade}`;
+export const typeLabel = (x) => (x.type === 'slab' && x.grader && x.grader !== 'PSA' ? `${x.grader} Slab` : TYPE_LABEL[x.type]);
 export const TYPE_PATH = { slab: 'psa-slabs', single: 'singles', sealed: 'sealed', guard: 'extended-art-guards' };
 export const PATH_TYPE = Object.fromEntries(Object.entries(TYPE_PATH).map(([k, v]) => [v, k]));
 

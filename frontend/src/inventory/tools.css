@@ -86,3 +86,6 @@
   .ims .ims-print-single .ims-print-label { border: 0; }
   .ims .ims-print-single .ims-print-label:not(:last-child) { break-after: page; }
 }
+
+.ims .online-order address { font-style: normal; margin-top: 8px; }
+.ims .online-order input { flex: 1 1 200px; }

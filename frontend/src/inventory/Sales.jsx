@@ -16,7 +16,7 @@ const paymentModes = [
 ];
 
 const paymentLabel = (payment) =>
-  payment === 'trade' ? 'Trade' : payment === 'mixed' ? 'Trade + Cash' : 'Cash';
+  ({ trade: 'Trade', mixed: 'Trade + Cash', card: 'Card' })[payment] || 'Cash';
 
 function blankIncoming() {
   return {
@@ -619,12 +619,12 @@ export function SalesSummary({ sales, shows }) {
     <div className="sales-summaries">
       <dl className="ims-tool-summary">
         {Object.entries({
-          'Cash units': cashTotals.units,
-          'Cash revenue': money(cashTotals.revenue),
-          'Cash COGS': money(cashTotals.cost),
+          'Units sold': cashTotals.units,
+          Revenue: money(cashTotals.revenue),
+          'Cost of goods': money(cashTotals.cost),
           'Selling fees': money(cashTotals.fees),
           'Event costs': money(cashTotals.overhead),
-          'Cash net profit': money(cashTotals.profit),
+          'Net profit': money(cashTotals.profit),
         }).map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
@@ -741,6 +741,8 @@ function SalesReport({ sales, shows }) {
   );
 }
 
+const channelOf = (sale) => (sale.onlineOrderId ? 'online' : sale.showId || 'direct');
+
 export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show, printLabels, editItem }) {
   const [filter, setFilter] = useState(show?.id || 'all');
   const [kind, setKind] = useState('all');
@@ -748,7 +750,7 @@ export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show
   const [viewingPhoto, setViewingPhoto] = useState(null);
   const [reporting, setReporting] = useState(false);
 
-  const channelSubset = filter === 'all' ? sales : sales.filter((s) => (s.showId || 'direct') === filter);
+  const channelSubset = filter === 'all' ? sales : sales.filter((s) => channelOf(s) === filter);
   const { cashSales, tradeSales } = tradeSummary(channelSubset);
   const subset = kind === 'cash' ? cashSales : kind === 'trades' ? tradeSales : channelSubset;
   const events = filter === 'all' ? shows : shows.filter((s) => s.id === filter);
@@ -760,7 +762,8 @@ export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show
       : sale.itemId != null
         ? ' Its units will be returned to stock.'
         : '';
-    if (!confirm('Void this transaction?' + note)) return;
+    const refund = sale.onlineOrderId ? ' This does not refund the buyer: do that in Stripe first.' : '';
+    if (!confirm('Void this transaction?' + note + refund)) return;
     try {
       await voidSale(sale.id);
       setError('');
@@ -777,6 +780,7 @@ export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show
           <select aria-label="Sales channel" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="all">All channels</option>
             <option value="direct">Direct sales</option>
+            <option value="online">Online store</option>
             {shows.map((e) => (
               <option key={e.id} value={e.id}>{e.name} · {e.date}</option>
             ))}
@@ -805,7 +809,7 @@ export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show
           All ({channelSubset.length})
         </button>
         <button type="button" aria-pressed={kind === 'cash'} onClick={() => setKind('cash')}>
-          Cash sales ({cashSales.length})
+          Sales ({cashSales.length})
         </button>
         <button type="button" aria-pressed={kind === 'trades'} onClick={() => setKind('trades')}>
           Trades ({tradeSales.length})
@@ -819,7 +823,7 @@ export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show
           <table>
             <thead>
               <tr>
-                {['Product', 'Type', 'Date', 'Qty', 'Cash', 'Traded in', 'Stock', ''].map((k) => (
+                {['Product', 'Type', 'Date', 'Qty', 'Paid', 'Traded in', 'Stock', ''].map((k) => (
                   <th key={k}>{k}</th>
                 ))}
               </tr>
@@ -834,7 +838,7 @@ export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show
                     <tr key={s.id}>
                       <td>
                         {s.name}
-                        <small>{shows.find((e) => e.id === s.showId)?.name || 'Direct sale'} · {s.sku}</small>
+                        <small>{shows.find((e) => e.id === s.showId)?.name || (s.onlineOrderId ? 'Online store' : 'Direct sale')} · {s.sku}</small>
                       </td>
                       <td>
                         <span className={`pay-badge pay-${s.payment || 'cash'}`}>
@@ -901,7 +905,7 @@ export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show
                               QR
                             </button>
                           )}
-                          <button type="button" onClick={() => sell({ sale: s })}>Edit</button>
+                          {!s.onlineOrderId && <button type="button" onClick={() => sell({ sale: s })}>Edit</button>}
                           <button type="button" className="danger" onClick={() => remove(s)}>Void</button>
                         </div>
                       </td>
@@ -912,7 +916,7 @@ export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show
           </table>
         </div>
       ) : (
-        <p>{kind === 'trades' ? 'No trades recorded yet.' : kind === 'cash' ? 'No cash sales recorded yet.' : 'No sales or trades recorded yet.'}</p>
+        <p>{kind === 'trades' ? 'No trades recorded yet.' : kind === 'cash' ? 'No sales recorded yet.' : 'No sales or trades recorded yet.'}</p>
       )}
 
       {viewingPhoto && (

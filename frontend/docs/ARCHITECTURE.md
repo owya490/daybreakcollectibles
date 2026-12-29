@@ -31,7 +31,7 @@ Every write goes through one module of validate-then-apply functions. Swapping l
 ### Recommended production stack
 - **Frontend:** this React app (can move to Next.js later for SEO/SSR of product pages).
 - **Database/Auth/Storage:** Supabase. Roles: `admin`, `staff` (POS only), `customer`. Row-level security so customers can only read published listings and their own orders.
-- **Payments:** Stripe Checkout (AUD) + webhook `checkout.session.completed` → `record_sale` RPC.
+- **Payments:** Cards in the inventory sell through Stripe Checkout; see `inventory/STRIPE.md`.
 - **Hosting:** Vercel (static app + `/api` functions).
 - **Realtime:** Supabase Realtime on `inventory_units` so every open storefront and POS updates instantly.
 
@@ -112,7 +112,7 @@ Korean and Simplified Chinese prints have thin free API coverage; those use manu
 ## 6. Next phases
 
 1. **Backend (highest priority):** Supabase project, schema above, RPCs mirroring `db.js`, Auth (magic link for customers, password + role for admin), Storage for photos, Realtime. Migrate data with the JSON backup.
-2. **Payments:** Stripe webhook → `record_sale`; refunds via API.
+2. **Payments:** Stripe Checkout and webhook for inventory cards (built, see `inventory/STRIPE.md`).
 3. **Email:** order confirmation, shipping, bank-transfer instructions (Resend/Postmark).
 4. **Shipping:** Australia Post / Sendle API for live rates and labels.
 5. **Scrydex:** subscribe, deploy proxy, enable Vision for one-tap raw card scans and graded price references.

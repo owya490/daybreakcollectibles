@@ -150,11 +150,11 @@ export function tradeSummary(sales = []) {
 
 export function salesCSV(sales,shows) {
   const t=totals(sales,shows);
-  const paymentLabel = s => s.payment === 'trade' ? 'Trade' : s.payment === 'mixed' ? 'Cash + Trade' : 'Cash';
+  const paymentLabel = s => s.payment === 'trade' ? 'Trade' : s.payment === 'mixed' ? 'Cash + Trade' : s.payment === 'card' ? 'Card' : 'Cash';
   const tradeLabel = s => (s.incoming || []).map(i => `${i.qty}x ${i.name}${i.cost == null ? ' (cost pending)' : ` ($${i.cost})`}`).join('; ');
   const rows=[
     ['Date','Event','Payment','Product','Barcode','Qty','Sale price','Unit cost','Selling fees','Revenue','Trade in','Inventory'],
-    ...sales.map(s=>[s.date,shows.find(e=>e.id===s.showId)?.name || 'Direct',paymentLabel(s),s.name,s.sku,s.qty,s.price,s.cost,cents(s.qty*s.fee),cents(s.price*s.qty),tradeLabel(s),s.itemId==null?'Custom':'Inventory']),
+    ...sales.map(s=>[s.date,shows.find(e=>e.id===s.showId)?.name || (s.onlineOrderId ? 'Online store' : 'Direct'),paymentLabel(s),s.name,s.sku,s.qty,s.price,s.cost,cents(s.qty*s.fee),cents(s.price*s.qty),tradeLabel(s),s.itemId==null?'Custom':'Inventory']),
     [],['Event','Expense','Amount'],
     ...shows.flatMap(e=>expenses(e).map(r=>[e.name,r.label,r.amount])),
     [],['Revenue',t.revenue],['Cost of goods',t.cost],['Selling fees',t.fees],['Event costs',t.overhead],['Net profit',t.profit == null ? 'Pending allocation' : t.profit]

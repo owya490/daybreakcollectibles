@@ -24,7 +24,7 @@ The first visit to `/admin` asks you to create a passcode for that device.
 | Exchange rates (open.er-api.com) | **Working** |
 | PSA cert verification + slab images | **Needs PSA token** (deploy `api/psa.js`) |
 | Scrydex search, graded prices, Vision photo recognition | **Needs Scrydex subscription** (deploy `api/scrydex.js`) |
-| Stripe card payments | **Needs Stripe keys + server** (`api/checkout.js`; webhook still to add) |
+| Stripe card payments | **Built, needs setup** (see `inventory/STRIPE.md`) |
 | TCGplayer direct API | **Not available**: TCGplayer is not issuing new API keys. Its prices arrive via TCGdex / Pokémon TCG API / Scrydex |
 | Collectr | **Manual**: no public API; CSV import is built |
 | Shared multi-device database, real auth, emails | **Not yet**: needs the Supabase backend (see docs/ARCHITECTURE.md) |
@@ -44,8 +44,8 @@ The official assets are built in (`src/assets/brand/`): the crane-and-sun crest,
 ## Deploying (Vercel)
 
 1. Import the repo in Vercel and set the Root Directory to `frontend`. `vercel.json` tells Vercel this is a Vite app: build with `npm run build`, publish the `dist` folder, and send page routes to `index.html`.
-2. Environment variables (only for the integrations you use): `PSA_TOKEN`, `SCRYDEX_API_KEY`, `SCRYDEX_TEAM_ID`, `STRIPE_SECRET_KEY`.
-3. In *Admin › API Integrations*, set the proxy URLs: `https://your-domain/api/psa`, `https://your-domain/api/scrydex`, and checkout endpoint `/api/checkout` with your Stripe publishable key.
+2. Environment variables (only for the integrations you use): `PSA_TOKEN`, `SCRYDEX_API_KEY`, `SCRYDEX_TEAM_ID`. Stripe keys live in Supabase, not Vercel.
+3. In *Admin › API Integrations*, set the proxy URLs: `https://your-domain/api/psa`, `https://your-domain/api/scrydex`.
 
 Camera scanning needs HTTPS (or localhost). Automatic barcode detection uses the browser's BarcodeDetector (Chrome on Android/desktop); elsewhere, use capture + search or type the cert.
 
@@ -57,6 +57,6 @@ src/data/seed.js        sample data (all flagged demo)
 src/services/           cardData (TCGdex, Pokémon TCG API, Scrydex), psa, pricing, recognition
 src/store/              customer storefront
 src/admin/              admin platform, POS, labels, reports
-api/                    serverless proxies (PSA, Scrydex, Stripe checkout)
+api/                    serverless proxies (PSA, Scrydex) and the cached list of online cards
 docs/ARCHITECTURE.md    architecture, database schema, integration register, roadmap
 ```
