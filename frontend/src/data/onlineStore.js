@@ -25,9 +25,23 @@ function typeOf(row) {
   return /sealed/i.test(row.category) ? 'sealed' : 'single';
 }
 
+/** A set has no card details of its own, so use whatever all of its pieces share. */
+function describeSet(row, pieces) {
+  const shared = (key) => (pieces.every((piece) => piece[key] === pieces[0][key]) ? pieces[0][key] : '');
+  return {
+    ...row,
+    set_name: shared('set_name'),
+    grader: shared('grader'),
+    grade: shared('grade'),
+    photos: row.photos?.length ? row.photos : [...new Set(pieces.map((piece) => piece.photo).filter(Boolean))],
+  };
+}
+
 /** Shape an inventory row like the catalogue records the shop already knows how to show. */
 export function toListing(row) {
-  const type = typeOf(row);
+  const pieces = row.pieces ?? [];
+  if (pieces.length) row = describeSet(row, pieces);
+  const type = pieces.length ? typeOf(pieces[0]) : typeOf(row);
   const graded = row.grade ? ` ${row.grader} ${row.grade}` : '';
   // The inventory name ends with the number and grade, which the shop shows separately.
   let name = row.name;
@@ -50,6 +64,7 @@ export function toListing(row) {
     productId: product.id,
     online: true,
     sku: row.sku,
+    pieces,
     ask: row.unit_amount / 100,
     qty: row.available,
     status: 'available',

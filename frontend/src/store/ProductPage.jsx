@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useDB, listings, unitById, productById, availableQty } from '../data/db.js';
 import { ProductImage, Empty } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
-import ProductTile from './ProductTile.jsx';
+import ProductTile, { setSize } from './ProductTile.jsx';
 import Rail from './Rail.jsx';
 import CardArt, { isScan } from './CardArt.jsx';
 import { useShop } from './shop.jsx';
@@ -36,7 +36,8 @@ export default function ProductPage() {
   const finishes = product.type === 'guard' ? all.filter((x) => x.productId === product.id).concat(all.some((x) => x.unitId === unit.id) ? [] : [{ ...l, available: avail }]).sort((a, b) => String(a.variant).localeCompare(String(b.variant))) : [];
   const ship = s.settings.shipping.filter((x) => x.active);
 
-  const spec = {
+  const size = setSize(unit);
+  const spec = size ? [['Pieces', size], ['Set', product.set], ['Grade', unit.grade && gradeOf(unit)], ['Sold as', 'One set']].filter(([, v]) => v) : {
     slab: [['Pokémon', product.pokemon], ['Set', product.set], ['Card number', product.number], ['Language', product.language], ['Grade', gradeOf(unit)], ['Certification', unit.cert], ['Rarity', product.rarity], ['Variant', product.variant], ['Era', product.era]],
     single: [['Pokémon', product.pokemon], ['Set', product.set], ['Card number', product.number], ['Language', product.language], ['Rarity', product.rarity], ['Variant', product.variant], ['Condition', unit.condition], ['Quantity available', avail]],
     sealed: [['Product type', product.productType], ['Set', product.set], ['Language', product.language], ['Release year', product.releaseYear], ['Condition', unit.condition], ['Quantity available', avail]],
@@ -103,6 +104,14 @@ export default function ProductPage() {
           )}
 
           <dl className="spec">{spec.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{k === 'Certification' ? <>{v} {unit.certVerified && <a className="small" style={{ color: 'var(--navy)', marginLeft: 8, borderBottom: '1px solid var(--line-2)' }} href={`https://www.psacard.com/cert/${String(v).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">Verify on PSA</a>}</> : v}</dd></Fragment>)}</dl>
+
+          {size > 0 && (
+            <details className="acc" open><summary>In this set</summary>
+              <ul style={{ paddingLeft: 18, margin: 0 }}>
+                {unit.pieces.map((piece, i) => <li key={i}>{piece.qty > 1 ? `${piece.qty} × ` : ''}{piece.name}{piece.cert ? `, cert ${piece.cert}` : ''}</li>)}
+              </ul>
+            </details>
+          )}
 
           {product.description && <details className="acc" open><summary>Description</summary><div>{product.description}</div></details>}
 

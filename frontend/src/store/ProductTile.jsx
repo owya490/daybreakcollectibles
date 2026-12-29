@@ -13,7 +13,7 @@ export function metaLine(l) {
 }
 
 export function searchText(l) {
-  return [l.name, l.pokemon, l.set, l.setCode, l.number, l.cert, l.sku, l.language, l.variant, l.rarity, l.productType, l.design, l.artwork, l.colour, l.grade && gradeOf(l)].filter(Boolean).join(' ').toLowerCase();
+  return [l.name, l.pokemon, l.set, l.setCode, l.number, l.cert, l.sku, l.language, l.variant, l.rarity, l.productType, l.design, l.artwork, l.colour, l.grade && gradeOf(l), ...(l.pieces ?? []).flatMap((piece) => [piece.name, piece.cert])].filter(Boolean).join(' ').toLowerCase();
 }
 export function matches(l, q) {
   if (!q) return true;
@@ -21,7 +21,10 @@ export function matches(l, q) {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w) || hay.includes(w.replace(/^0+/, '')));
 }
 
+export const setSize = (l) => (l.pieces ?? []).reduce((sum, piece) => sum + piece.qty, 0);
+
 const detail = (l) => {
+  if (setSize(l)) return ['Set', `${setSize(l)} pieces${l.grade ? `, ${gradeOf(l)}` : ''}`];
   if (l.type === 'slab') return ['Grade', gradeOf(l)];
   if (l.type === 'single') return ['Condition', l.condition];
   if (l.type === 'guard') return ['Finish', l.finishes > 1 ? `${l.finishes} finishes` : l.variant];

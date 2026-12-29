@@ -9,6 +9,7 @@ import { Shows } from './Shows';
 import { Labels } from './Tools';
 import QuickScan from './QuickScan';
 import AddStock from './AddStock';
+import SetForm from './SetForm';
 import Export from './Transfer';
 import { today } from './saleMath';
 import { LeftFromShows, OnlineOrders, OnlineStoreSettings } from './OnlineStore';
@@ -37,7 +38,9 @@ function useStored(key, fallback) {
   }];
 }
 
-function Summary({ items, fees }) {
+// Sets are left out: their pieces are already counted.
+function Summary({ items: all, pieces, fees }) {
+  const items = all.filter((item) => !pieces[item.id]);
   const sum = (fn) => items.reduce((a, i) => a + i.qty * fn(i), 0);
   const metrics = [
     ['Unique SKUs', items.length, 'layers'],
@@ -97,6 +100,7 @@ export default function InventoryApp() {
     error,
     reload,
     saveItem,
+    saveSet,
     upsertItems,
     deleteItems,
     clearInventory,
@@ -140,6 +144,7 @@ export default function InventoryApp() {
   const props = {
     ...data,
     saveItem,
+    saveSet,
     upsertItems,
     deleteItems,
     allocateCost,
@@ -154,6 +159,7 @@ export default function InventoryApp() {
     markPosted,
     sell,
     editItem: setModal,
+    makeSet: (ids = []) => setModal({ setOf: ids }),
     bulk: ids => setModal({ bulkIds: ids }),
     selectedIds,
     currentId: current?.id,
@@ -192,7 +198,7 @@ export default function InventoryApp() {
                   <button type="button" className="primary scan-button" onClick={() => setScanning({})}>
                     <Icon name="scan" size={18} /> Scan
                   </button>
-                  <Export {...props} />
+                  <Export {...props} items={data.items.filter((item) => !data.pieces[item.id])} />
                 </>
               )}
             </div>
@@ -227,10 +233,13 @@ export default function InventoryApp() {
                 {error ? 'Unsaved' : pending ? 'Saving…' : 'Synced'}
               </span>
               {tab === 'Inventory' && (
-                <button onClick={() => setModal({})}>
-                  <Icon name="plus" size={18} />
-                  Add stock
-                </button>
+                <>
+                  {data.items.length > 0 && <button onClick={() => props.makeSet()}>Make a set</button>}
+                  <button onClick={() => setModal({})}>
+                    <Icon name="plus" size={18} />
+                    Add stock
+                  </button>
+                </>
               )}
             </div>
             {tab === 'Inventory' && <Summary {...props} />}
@@ -258,7 +267,7 @@ export default function InventoryApp() {
             )}
             {modal && (
               <Modal close={close}>
-                {modal.bulkIds ? <BulkPrices {...props} ids={modal.bulkIds} close={close}/> : modal.saleOptions ? <SaleForm {...props} initial={modal.saleOptions} close={close}/> : modal.id == null ? <AddStock item={modal} {...props} close={close} setGuard={setGuard} /> : <Editor item={modal} {...props} close={close} />}
+                {modal.setOf || data.pieces[modal.id] ? <SetForm {...props} item={modal.setOf ? {} : modal} startWith={modal.setOf} close={close} /> : modal.bulkIds ? <BulkPrices {...props} ids={modal.bulkIds} close={close}/> : modal.saleOptions ? <SaleForm {...props} initial={modal.saleOptions} close={close}/> : modal.id == null ? <AddStock item={modal} {...props} close={close} setGuard={setGuard} /> : <Editor item={modal} {...props} close={close} />}
               </Modal>
             )}
             {scanning && (

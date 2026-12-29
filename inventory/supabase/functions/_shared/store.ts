@@ -31,7 +31,7 @@ const ORDER_COLUMNS = "id, number, status, session_expires_at, stripe_session_id
 
 /** What shoppers may see. Costs, notes and list prices are left out on purpose. */
 const LISTING_COLUMNS = "id, sku, name, category, set_name, card_number, rarity, variant, grader, grade, cert, " +
-  "condition, created_at, unit_amount, available, photos";
+  "condition, created_at, unit_amount, available, photos, pieces";
 
 /** Raised by the SQL functions for problems the shopper can act on. */
 const SHOPPER_ERROR_CODE = "DB001";

@@ -165,6 +165,9 @@ function formatSupabaseError(status, payload) {
     }
     return { status: 409, message: 'This SKU already exists. Edit that item to change its quantity.' };
   }
+  if (payload?.code === '23503' && payload.message?.includes('set_pieces')) {
+    return { status: 409, message: 'That item is part of a set. Remove the set first.' };
+  }
   if (payload?.message?.includes('items_cert_single')) {
     return { status: 400, message: 'A slab with a cert number is one card. Add the others as separate items.' };
   }
@@ -357,20 +360,18 @@ export function inventoryServer(mode) {
 
         // GET /api/personal-inventory -> load full workspace from 4 tables
         if ((reqPath === '/' || reqPath === '') && req.method === 'GET') {
-          const [{ items, sales }, showRows, settingsRows, online] = await Promise.all([
+          const [{ items, sales }, pieceRows, showRows, settingsRows, online] = await Promise.all([
             fetchItemsAndSales(headers),
+            restAll('/rest/v1/set_pieces?select=set_id,item_id,qty&order=set_id,item_id', headers),
             restJson('/rest/v1/shows?select=*&order=event_date.desc,created_at.desc', { headers }),
             restJson('/rest/v1/settings?id=eq.main&select=*', { headers }),
             fetchOnline(headers),
           ]);
           const shows = showRows.map(mapShowFromDb);
           const settings = mapSettingsFromDb(settingsRows[0]);
-          return send(200, { items, shows, sales, online, ...settings });
-        }
-
-        // GET /api/personal-inventory/online -> online store status, listings, show holds and orders
-        if (reqPath === '/online' && req.method === 'GET') {
-          return send(200, await fetchOnline(headers));
+          const pieces = {};
+          for (const row of pieceRows) (pieces[row.set_id] ||= []).push({ itemId: row.item_id, qty: row.qty });
+          return send(200, { items, pieces, shows, sales, online, ...settings });
         }
 
         // PATCH /api/personal-inventory/online -> open or close the store, change its notice
@@ -482,13 +483,29 @@ export function inventoryServer(mode) {
           return send(200, { item: mapItemFromDb(rows[0]) });
         }
 
+        // POST /api/personal-inventory/sets -> create a set, or change one
+        if (reqPath === '/sets' && req.method === 'POST') {
+          const { set, pieces } = await readJsonBody(req);
+          if (!uuidPattern.test(set?.id || '') || !Array.isArray(pieces)) return send(400, 'Invalid set.');
+          const photos = set.photos ?? [];
+          if (!Array.isArray(photos) || !photos.every((path) => photoPathPattern.test(path))) {
+            return send(400, 'Invalid photos.');
+          }
+          const row = mapItemToDb({ ...set, category: 'Sets', details: { notes: set.notes } }, { includeCost: false });
+          const before = await savedPhotos(`id=eq.${set.id}`, headers);
+          await restJson('/rest/v1/rpc/save_set', {
+            method: 'POST',
+            headers,
+            body: { p_set: row, p_pieces: pieces.map(({ itemId, qty }) => ({ item_id: itemId, qty })) },
+          });
+          await deleteItemPhotos(before.filter((path) => !photos.includes(path)), token);
+          return send(200, { ok: true });
+        }
+
         // DELETE /api/personal-inventory/items -> clear all items
         if (reqPath === '/items' && req.method === 'DELETE') {
           const photos = await savedPhotos('id=not.is.null', headers);
-          await restJson('/rest/v1/items?id=not.is.null', {
-            method: 'DELETE',
-            headers: { ...headers, Prefer: 'return=minimal' },
-          });
+          await restJson('/rest/v1/rpc/delete_items', { method: 'POST', headers, body: {} });
           await deleteItemPhotos(photos, token);
           return send(200, { ok: true });
         }
@@ -514,12 +531,7 @@ export function inventoryServer(mode) {
           }
           if (!ids.length) return send(200, { ok: true });
           const photos = await savedPhotos(`id=in.(${ids.join(',')})`, headers);
-          const url = new URL(base + '/rest/v1/items');
-          url.searchParams.set('id', `in.(${ids.join(',')})`);
-          await restJson(url.pathname + url.search, {
-            method: 'DELETE',
-            headers: { ...headers, Prefer: 'return=minimal' },
-          });
+          await restJson('/rest/v1/rpc/delete_items', { method: 'POST', headers, body: { p_ids: ids } });
           await deleteItemPhotos(photos, token);
           return send(200, { ok: true });
         }

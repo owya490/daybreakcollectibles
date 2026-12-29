@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Icon from '../components/Icon';
 import { needsCert } from './collectr';
 import { money, pricing, targetPrice, priceScenarios } from './pricing';
-import { fetchTradePhoto, uploadItemPhoto } from './workspace';
+import { fetchTradePhoto, uploadNewPhotos } from './workspace';
 import ItemPhotos, { photoSrc } from './ItemPhotos';
 import { needsDetails } from './saleMath';
 
@@ -26,7 +26,7 @@ const orders = {
   least: 'Lowest profit',
 };
 
-export function Stock({ online, items, edit, deleteItems, fees, sell, bulk }) {
+export function Stock({ online, items, pieces, makeSet, edit, deleteItems, fees, sell, bulk }) {
   const [q, query] = useState('');
   const [cat, filter] = useState('');
   const [order, sort] = useState('latest');
@@ -35,7 +35,7 @@ export function Stock({ online, items, edit, deleteItems, fees, sell, bulk }) {
   const [pendingOnly, setPendingOnly] = useState(false);
   const [certOnly, setCertOnly] = useState(false);
   const certCount = items.filter(needsCert).length;
-  const pendingCount = items.filter((i) => i.cost == null).length;
+  const pendingCount = items.filter((i) => i.cost == null && !pieces[i.id]).length;
   const compare = {
     name: (a, b) => a.name.localeCompare(b.name),
     reverse: (a, b) => b.name.localeCompare(a.name),
@@ -48,7 +48,7 @@ export function Stock({ online, items, edit, deleteItems, fees, sell, bulk }) {
   };
   const filtered = items.filter(
     (i) =>
-      (!pendingOnly || i.cost == null) &&
+      (!pendingOnly || (i.cost == null && !pieces[i.id])) &&
       (!certOnly || needsCert(i)) &&
       (!cat || i.category === cat) &&
       [i.name, i.sku, i.details?.set, i.details?.cert].join(' ').toLowerCase().includes(q.toLowerCase().trim()),
@@ -132,7 +132,8 @@ export function Stock({ online, items, edit, deleteItems, fees, sell, bulk }) {
           {filtered.length} of {items.length} items
         </small>
         {!!selected.length && (
-          <><button onClick={()=>bulk(selected)}>Edit prices</button>
+          <>{!selected.some((id) => pieces[id]) && <button onClick={() => makeSet(selected)}>Make a set</button>}
+          <button onClick={()=>bulk(selected)}>Edit prices</button>
           <button className="danger" onClick={remove}>
             Remove ({selected.length})
           </button></>
@@ -185,6 +186,7 @@ export function Stock({ online, items, edit, deleteItems, fees, sell, bulk }) {
                       <small>
                         {[item.sku, item.details?.set, item.details?.cert && `Cert ${item.details.cert}`].filter(Boolean).join(' · ')}
                         {item.tradeSaleId && <span className="trade-tag">Trade-in</span>}
+                        {pieces[item.id] && <span className="trade-tag">Set of {pieces[item.id].reduce((sum, p) => sum + p.qty, 0)}</span>}
                       </small>
                       {online.listings[item.id] && (
                         <small>
@@ -201,7 +203,7 @@ export function Stock({ online, items, edit, deleteItems, fees, sell, bulk }) {
                         <div className="line">
                           <span className="pending-pill">Pending</span>
                           <button type="button" className="allocate-btn" onClick={() => edit(item)}>
-                              {needsDetails(item) ? 'Finish' : 'Add cost'}
+                              {pieces[item.id] ? 'See pieces' : needsDetails(item) ? 'Finish' : 'Add cost'}
                             </button>
                         </div>
                       ) : (
@@ -351,15 +353,7 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
     };
     setSaving(true);
     try {
-      // Keep each path as it arrives, so trying again after a failure does not upload twice.
-      let paths = photos;
-      for (const photo of photos) {
-        if (!photo.startsWith('data:')) continue;
-        const path = await uploadItemPhoto(id, photo);
-        paths = paths.map((p) => (p === photo ? path : p));
-        setPhotos(paths);
-      }
-      next.photos = paths;
+      next.photos = await uploadNewPhotos(id, photos, setPhotos);
       if (item.id != null && (isPending || item.tradeSaleId) && !keepPending) {
         await allocateCost(next.id, next.cost, next);
       } else {
