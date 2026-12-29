@@ -23,20 +23,21 @@ The online price is the sale price plus Stripe's domestic card fee, rounded up t
 
 ## Setting it up
 
-Do these in order, in Stripe test mode first. `/inventory` on this branch needs the migrations, so apply them before running it.
+The database is ready. On 30 December 2026 every migration in `supabase/migrations`, up to `20261230110000_item_photos`, was applied to the live `daybreak-inventory` project, so do not run them again. Supabase recorded them under different version numbers from the file names. Before anyone uses `supabase db push` on this project, compare the two with `supabase migration list` and fix the history with `supabase migration repair`.
 
-1. Apply the `daybreak-inventory` migrations that the project does not have yet, in order. As of 30 December 2026 those are `20261229055000_simplify_inventory_schema` and the four `20261230…` files. `…090000` limits the data to the accounts in `staff`.
-2. Turn off public sign-ups in that project's Auth settings.
-3. Create a Stripe restricted key with write access to Checkout Sessions and Refunds, and nothing else.
-4. In Stripe, add a webhook to `https://mnoofbxcmnzddnuyvrtr.supabase.co/functions/v1/stripe-webhook` with these events:
+Do the rest in order, in Stripe test mode first.
+
+1. Turn off public sign-ups in the project's Auth settings.
+2. Create a Stripe restricted key with write access to Checkout Sessions and Refunds, and nothing else.
+3. In Stripe, add a webhook to `https://mnoofbxcmnzddnuyvrtr.supabase.co/functions/v1/stripe-webhook` with these events:
    - `checkout.session.completed`
    - `checkout.session.async_payment_succeeded`
    - `checkout.session.async_payment_failed`
    - `checkout.session.expired`
    - `charge.refunded`
-5. Set these Supabase function secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SITE_URL` (the shop's address, without a trailing slash).
-6. From `inventory/`, deploy the functions: `supabase functions deploy storefront checkout stripe-webhook`.
-7. Check the rates in `online_shipping_rates`, deploy the shop, then open the store under Settings.
+4. Set these Supabase function secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SITE_URL` (the shop's address, without a trailing slash).
+5. From `inventory/`, deploy the functions: `supabase functions deploy storefront checkout stripe-webhook`.
+6. Check the rates in `online_shipping_rates`, deploy the shop, then open the store under Settings.
 
 `VITE_ONLINE_STORE_URL` points the shop at another project, or `off` turns online cards off.
 
