@@ -50,6 +50,22 @@ test('only items priced above cost are listed', async () => {
   assert.deepEqual(await Promise.all([profitable, atCost, pending, none].map(available)), [1, 0, 0, 0]);
 });
 
+test('unpriced stock is shown without a price, and cannot be bought', async () => {
+  const priced = await addItem();
+  const unpriced = await addItem({ price: 0 });
+  const belowCost = await addItem({ price: 5 });
+  await addItem({ price: 0, qty: 0 });
+  const shown = await db.as('service_role', null, () => db.rows('select id, unit_amount from online_catalogue'));
+  const amounts = Object.fromEntries(shown.map((row) => [row.id, row.unit_amount]));
+  assert.deepEqual(amounts, { [priced]: 2065, [unpriced]: null });
+  for (const item of [unpriced, belowCost]) {
+    await assert.rejects(begin([{ itemId: priced, qty: 1 }, { itemId: item, qty: 1 }]), { code: 'DB001' });
+  }
+  assert.equal((await db.rows('select 1 from online_orders')).length, 0);
+  await db.rows('update items set price = 20 where id = $1', [unpriced]);
+  assert.equal((await db.one('select unit_amount from online_catalogue where id = $1', [unpriced])).unit_amount, 2065);
+});
+
 test('the online price leaves the list price after the Stripe fee', async () => {
   for (const price of [0.5, 1, 19.99, 260, 1450]) {
     const { cents } = await db.one('select online_price($1, 0.0165, 30) as cents', [price]);
@@ -211,7 +227,7 @@ test('shoppers and stray accounts are locked out', async () => {
   const item = await addItem();
   for (const [role, email] of [['anon', null], ['authenticated', 'stranger@example.com']]) {
     await db.as(role, email, async () => {
-      for (const table of ['items', 'sales', 'shows', 'settings', 'online_orders', 'online_store', 'show_stock', 'staff', 'online_listings']) {
+      for (const table of ['items', 'sales', 'shows', 'settings', 'online_orders', 'online_store', 'show_stock', 'staff', 'online_listings', 'online_catalogue']) {
         const seen = await db.rows(`select * from ${table}`).catch((e) => { assert.match(e.message, /permission denied/); return []; });
         assert.equal(seen.length, 0, `${role} can read ${table}`);
       }
@@ -219,7 +235,7 @@ test('shoppers and stray accounts are locked out', async () => {
       await assert.rejects(db.rows(`select settle_online_order($1, 'paid')`, [randomUUID()]), /permission denied/);
     });
   }
-  for (const table of ['items', 'online_listings']) {
+  for (const table of ['items', 'online_listings', 'online_catalogue']) {
     assert.equal((await db.as('authenticated', STAFF, () => db.rows(`select * from ${table}`))).length, 1);
   }
   await db.as('authenticated', STAFF, () =>

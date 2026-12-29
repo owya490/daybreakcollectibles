@@ -68,7 +68,7 @@ export function toListing(row) {
     pieces,
     // Sealed products and whole sets are photographed on white; cards and slabs are cropped to their edge.
     photo: product.images.length && (type === 'sealed' || (pieces.length && ownPhotos) ? 'on-white' : 'cropped'),
-    ask: row.unit_amount / 100,
+    ask: row.unit_amount == null ? null : row.unit_amount / 100, // null: price on request, not for sale online
     qty: row.available,
     status: 'available',
     published: true,
@@ -86,7 +86,7 @@ export async function fetchOnlineStore({ fresh = false } = {}) {
   if (!enabled) return null;
   const listings = [];
   for (let page = 0; ; page++) {
-    const body = await request(`${fresh ? LIVE_LIST : CACHED_LIST}?page=${page}`, fresh ? { cache: 'no-store' } : undefined);
+    const body = await request(`${fresh ? LIVE_LIST : CACHED_LIST}?page=${page}&unpriced=1`, fresh ? { cache: 'no-store' } : undefined);
     listings.push(...body.listings.map(toListing));
     if (!body.hasMore) {
       return {

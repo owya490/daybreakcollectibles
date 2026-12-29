@@ -7,6 +7,11 @@ export const aud = (n, opts = {}) => {
   if (n === null || n === undefined || Number.isNaN(Number(n))) return '-';
   return (opts.round ? audFmt0 : audFmt).format(Number(n));
 };
+/** Items without a price are shown, but cannot be bought online. */
+export const onRequest = (l) => l.ask == null;
+export const priceOf = (l) => (onRequest(l) ? 'Price on request' : aud(l.ask));
+/** Sort by price, with "Price on request" always last. */
+export const byPrice = (direction) => (a, b) => (onRequest(a) || onRequest(b) ? onRequest(a) - onRequest(b) : direction * (a.ask - b.ask));
 export const money = (n, cur = 'AUD') => {
   if (n === null || n === undefined || Number.isNaN(Number(n))) return '-';
   return new Intl.NumberFormat('en-AU', { style: 'currency', currency: cur }).format(Number(n));

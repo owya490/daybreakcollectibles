@@ -5,7 +5,7 @@ import { Drawer, Empty } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import ProductTile, { matches, isNew } from './ProductTile.jsx';
 import { useShop } from './shop.jsx';
-import { TYPE_LABEL, gradeOf, cls } from '../lib/util.js';
+import { TYPE_LABEL, byPrice, gradeOf, onRequest, cls } from '../lib/util.js';
 
 const FACETS = {
   slab: [['pokemon', 'Pokémon'], ['grade', 'PSA grade'], ['language', 'Language'], ['set', 'Set'], ['era', 'Release era'], ['rarity', 'Rarity']],
@@ -49,7 +49,7 @@ export default function Catalog({ type, mode }) {
 
   const selected = (key) => sp.getAll(key);
   const passAvail = (l) => (availability === 'all' ? true : availability === 'sold' ? l.status === 'sold' || l.available <= 0 : l.status !== 'sold' && l.available > 0);
-  const passPrice = (l) => (min === null || l.ask >= min) && (max === null || l.ask < max);
+  const passPrice = (l) => (min === null && max === null) || (!onRequest(l) && (min === null || l.ask >= min) && (max === null || l.ask < max));
   const passFacets = (l, except) => facetDefs.every(([key]) => {
     if (key === except) return true;
     const sel = selected(key);
@@ -61,8 +61,8 @@ export default function Catalog({ type, mode }) {
     const xs = base.filter((l) => passAvail(l) && passPrice(l) && passFacets(l));
     const by = {
       newest: (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
-      'price-asc': (a, b) => a.ask - b.ask,
-      'price-desc': (a, b) => b.ask - a.ask,
+      'price-asc': byPrice(1),
+      'price-desc': byPrice(-1),
       grade: (a, b) => (Number(b.grade) || 0) - (Number(a.grade) || 0),
       sold: (a, b) => new Date(b.soldAt || b.updatedAt) - new Date(a.soldAt || a.updatedAt),
       name: (a, b) => a.name.localeCompare(b.name),
@@ -127,7 +127,7 @@ export default function Catalog({ type, mode }) {
         <div className="chips">
           <button className={cls('chip', min === null && max === null && 'on')} onClick={() => setPrice(null, null)}>Any price</button>
           {PRICE_PRESETS.map(([l, a, b]) => {
-            const n = base.filter((x) => passAvail(x) && passFacets(x) && x.ask >= a && (b === null || x.ask < b)).length;
+            const n = base.filter((x) => passAvail(x) && passFacets(x) && !onRequest(x) && x.ask >= a && (b === null || x.ask < b)).length;
             return <button key={l} className={cls('chip', min === a && max === b && 'on')} onClick={() => setPrice(a, b)}>{l} <span className="n">{n}</span></button>;
           })}
         </div>

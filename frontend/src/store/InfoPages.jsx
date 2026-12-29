@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useDB } from '../data/db.js';
 import { Field, useToast } from '../components/ui.jsx';
 import { aud } from '../lib/util.js';
@@ -24,7 +24,8 @@ export function About() {
 export function Contact() {
   const biz = useDB((s) => s.settings.business);
   const toast = useToast();
-  const [f, setF] = useState({ name: '', email: '', msg: '' });
+  const about = useSearchParams()[0].get('about');
+  const [f, setF] = useState({ name: '', email: '', msg: about ? `Hi, what is the price of ${about}?` : '' });
   return (
     <div className="prose">
       <h1>Contact</h1>

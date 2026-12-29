@@ -24,7 +24,7 @@ const connect = () => {
   return {
     status: () => service(() => db.one('select is_open, notice from online_store')),
     shippingRates: () => service(() => db.rows('select id, name, amount from online_shipping_rates order by position')),
-    listings: (from, to) => service(() => db.rows('select id, name, unit_amount, available from online_listings offset $1 limit $2', [from, to - from + 1])),
+    listings: (from, to, unpriced) => service(() => db.rows(`select id, name, unit_amount, available from ${unpriced ? 'online_catalogue' : 'online_listings'} offset $1 limit $2`, [from, to - from + 1])),
     beginOrder: async (...args) => (await service(() => db.one('select begin_online_order($1, $2, $3) as id', [args[0], JSON.stringify(args[1]), args[2]])).catch(shopper)).id,
     findOrder: async (column, value) => {
       const order = await db.one(`select * from online_orders where ${column} = $1`, [value]);
@@ -210,4 +210,9 @@ test('the public catalogue shows the online price and no costs', async () => {
   assert.equal(body.listings[0].unit_amount, 2065);
   assert.equal(body.hasMore, false);
   assert.ok(!/cost|unit_fee/.test(JSON.stringify(body)));
+
+  await db.rows('update items set price = 0 where id = $1', [item]);
+  const listed = async (query) => (await (await handleStorefront(new Request(`https://x.test/storefront${query}`), { store })).json()).listings;
+  assert.deepEqual(await listed(''), []);
+  assert.equal((await listed('?unpriced=1'))[0].unit_amount, null);
 });

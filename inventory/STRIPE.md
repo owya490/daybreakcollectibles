@@ -16,7 +16,8 @@ The online price is the sale price plus Stripe's domestic card fee, rounded up t
 
 ## How a purchase works
 
-1. The shop reads listings from the `storefront` function, through a 15 second cache in `frontend/api/storefront.js`.
+1. Stock with no price shows as "Price on request" and cannot be bought; checkout only sells stock priced above cost.
+   The shop reads listings from the `storefront` function, through a 15 second cache in `frontend/api/storefront.js`.
 2. `checkout` calls `begin_online_order`, which locks the items, checks price and stock, and holds the copies. It then opens a Stripe Checkout page. The browser never sends a price.
 3. Stripe calls `stripe-webhook`. `settle_online_order` records the sale and takes the stock in one transaction. Repeated events change nothing.
 4. If the shopper leaves or the page expires, the hold ends. If a card sold elsewhere before the payment arrived, the order is refunded in full.

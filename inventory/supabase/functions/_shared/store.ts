@@ -54,9 +54,10 @@ export function createStore(db: SupabaseClient) {
           .eq("active", true).order("position"),
       ),
 
-    listings: (from: number, to: number) =>
+    /** Priced stock, plus unpriced stock when the shop asks for it. Only priced stock can be bought. */
+    listings: (from: number, to: number, unpriced = false) =>
       run(
-        db.from("online_listings").select(LISTING_COLUMNS)
+        db.from(unpriced ? "online_catalogue" : "online_listings").select(LISTING_COLUMNS)
           .order("created_at", { ascending: false }).order("id").range(from, to),
       ),
 

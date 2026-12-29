@@ -7,7 +7,7 @@ import ProductTile, { setSize } from './ProductTile.jsx';
 import Rail from './Rail.jsx';
 import CardArt, { isScan } from './CardArt.jsx';
 import { useShop } from './shop.jsx';
-import { aud, cls, gradeOf, typeLabel, TYPE_PATH, fmtDate } from '../lib/util.js';
+import { aud, cls, gradeOf, onRequest, priceOf, typeLabel, TYPE_PATH, fmtDate } from '../lib/util.js';
 
 export default function ProductPage() {
   const { unitId } = useParams();
@@ -27,6 +27,7 @@ export default function ProductPage() {
   const avail = availableQty(unit, shop.holder);
   const sold = unit.status === 'sold' || unit.qty <= 0;
   const heldElsewhere = !sold && avail <= 0;
+  const enquire = onRequest(unit);
   const inCart = shop.inCart(unit.id);
   const otherCopies = all.filter((x) => x.productId === product.id && x.unitId !== unit.id);
   const related = all.filter((x) => x.unitId !== unit.id && x.productId !== product.id && x.available > 0 && (x.pokemon && x.pokemon === product.pokemon || x.set === product.set || x.type === product.type)).slice(0, 8);
@@ -69,8 +70,8 @@ export default function ProductPage() {
           </div>
           <h1 style={{ marginTop: 14 }}>{product.name}</h1>
           <p className="sub">{[[product.set, product.number].filter(Boolean).join(', '), unit.grade && gradeOf(unit)].filter(Boolean).join(' · ')}</p>
-          <div className="pdp-price">{aud(unit.ask)}</div>
-          {unit.online && <p className="tiny muted">Online price, including our cost of taking payment online.</p>}
+          <div className="pdp-price">{priceOf(unit)}</div>
+          {unit.online && !enquire && <p className="tiny muted">Online price, including our cost of taking payment online.</p>}
           <div className="pdp-status">
             <span><span className={cls('dot', status[0])} />{status[1]}</span>
             {unit.negotiable && !sold && <span>Negotiable at shows</span>}
@@ -79,12 +80,14 @@ export default function ProductPage() {
 
           {!sold && (
             <div className="row" style={{ marginTop: 28, gap: 10 }}>
-              {avail > 1 && (
+              {!enquire && avail > 1 && (
                 <div className="qty"><button onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Decrease">−</button><span>{qty}</span><button onClick={() => setQty((q) => Math.min(avail, q + 1))} aria-label="Increase">+</button></div>
               )}
-              <button className="btn lg grow" disabled={heldElsewhere || (inCart && unit.qty === 1)} onClick={() => shop.add(unit.id, qty)}>
+              {enquire ? (
+                <Link className="btn lg grow" to={`/contact?${new URLSearchParams({ about: `${product.name}${unit.grade ? `, ${gradeOf(unit)}` : ''} (SKU ${unit.sku})` })}`}>Enquire</Link>
+              ) : <button className="btn lg grow" disabled={heldElsewhere || (inCart && unit.qty === 1)} onClick={() => shop.add(unit.id, qty)}>
                 {inCart && unit.qty === 1 ? 'In your bag' : heldElsewhere ? 'Currently held' : 'Add to bag'}
-              </button>
+              </button>}
               <button className="btn secondary lg square" onClick={() => shop.toggleWish(unit.id)} aria-label="Wishlist" style={{ width: 52 }}>
                 <Icon name="heart" stroke={1.4} style={shop.wish.includes(unit.id) ? { fill: 'var(--red)', color: 'var(--red)' } : undefined} />
               </button>
@@ -120,8 +123,8 @@ export default function ProductPage() {
           {product.type !== 'guard' && otherCopies.length > 0 && (
             <details className="acc" open><summary>Other copies of this card</summary>
               <div className="copies" style={{ marginTop: 0 }}>
-                <Link to={`/item/${unit.id}`} className="on"><span>{unit.grade ? gradeOf(unit) : unit.condition} · viewing</span><span>{aud(unit.ask)}</span></Link>
-                {otherCopies.map((c) => <Link key={c.unitId} to={`/item/${c.unitId}`}><span>{c.grade ? gradeOf(c) : c.condition}{c.available <= 0 ? ' · sold' : ''}</span><span>{aud(c.ask)}</span></Link>)}
+                <Link to={`/item/${unit.id}`} className="on"><span>{unit.grade ? gradeOf(unit) : unit.condition} · viewing</span><span>{priceOf(unit)}</span></Link>
+                {otherCopies.map((c) => <Link key={c.unitId} to={`/item/${c.unitId}`}><span>{c.grade ? gradeOf(c) : c.condition}{c.available <= 0 ? ' · sold' : ''}</span><span>{priceOf(c)}</span></Link>)}
               </div>
             </details>
           )}
@@ -129,7 +132,7 @@ export default function ProductPage() {
           {guards.length > 0 && (
             <details className="acc" open><summary>Pairs with</summary>
               <div className="row" style={{ gap: 16 }}>
-                {guards.slice(0, 2).map((g) => <Link key={g.unitId} to={`/item/${g.unitId}`} className="row grow" style={{ gap: 12 }}><div style={{ width: 48 }}><ProductImage product={g} compact /></div><div className="small"><div className="serif" style={{ fontSize: 15 }}>{g.name.replace('Daybreak Guard: ', '')}</div><div>{aud(g.ask)}</div></div></Link>)}
+                {guards.slice(0, 2).map((g) => <Link key={g.unitId} to={`/item/${g.unitId}`} className="row grow" style={{ gap: 12 }}><div style={{ width: 48 }}><ProductImage product={g} compact /></div><div className="small"><div className="serif" style={{ fontSize: 15 }}>{g.name.replace('Daybreak Guard: ', '')}</div><div>{priceOf(g)}</div></div></Link>)}
               </div>
             </details>
           )}

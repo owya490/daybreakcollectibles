@@ -8,7 +8,7 @@ import ProductTile from './ProductTile.jsx';
 import Vault from './Vault.jsx';
 import Rail from './Rail.jsx';
 import Intro, { introPending } from './Intro.jsx';
-import { cls } from '../lib/util.js';
+import { byPrice, cls } from '../lib/util.js';
 import { useReveal } from '../lib/motion.js';
 
 // Public domain (CC0) woodblock prints, Cleveland Museum of Art Open Access. Sources: public/art/CREDITS.md
@@ -102,8 +102,8 @@ export default function Home() {
   const avail = all.filter((l) => l.available > 0);
   const withImg = (xs) => xs.filter((l) => l.images?.length);
   const newest = withImg([...avail].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
-  const slabs = withImg(avail.filter((l) => l.type === 'slab')).sort((a, c) => c.ask - a.ask);
-  const single = withImg(avail.filter((l) => l.type === 'single')).sort((a, c) => c.ask - a.ask)[0];
+  const slabs = withImg(avail.filter((l) => l.type === 'slab')).sort(byPrice(-1));
+  const single = withImg(avail.filter((l) => l.type === 'single')).sort(byPrice(-1))[0];
   const japanese = withImg(avail.filter((l) => l.language === 'Japanese'));
   const banners = s.settings.banners.filter((b) => b.active);
 

@@ -19,7 +19,7 @@ export function ShopProvider({ children }) {
     const p = u && productById(s, u.productId);
     if (!u || !p) return { ...c, missing: true };
     const avail = availableQty(u, holder);
-    return { ...c, unit: u, product: p, price: u.ask, available: avail, problem: avail <= 0 ? 'Sold out' : avail < c.qty ? `Only ${avail} left` : u.published ? null : 'No longer listed' };
+    return { ...c, unit: u, product: p, price: u.ask, available: avail, problem: u.ask == null ? 'Price on request' : avail <= 0 ? 'Sold out' : avail < c.qty ? `Only ${avail} left` : u.published ? null : 'No longer listed' };
   }).filter((l) => !l.missing), [cart, s, holder]);
 
   const api = {

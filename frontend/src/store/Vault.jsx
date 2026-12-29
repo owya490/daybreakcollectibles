@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import ProductTile from './ProductTile.jsx';
-import { cls } from '../lib/util.js';
+import { byPrice, cls } from '../lib/util.js';
 import { useReveal } from '../lib/motion.js';
 
 /** The graded cards, laid out as an auction catalogue: sale header, tabs, tool bar, then lots. */
@@ -15,7 +15,7 @@ export default function Vault({ slabs }) {
     return [['All', slabs], ...grades.map((g) => [`PSA ${g}`, slabs.filter((l) => String(l.grade) === g)])];
   }, [slabs]);
   const lots = (tabs.find(([t]) => t === tab) || tabs[0])[1];
-  const shown = [...lots].sort((a, b) => (up ? a.ask - b.ask : b.ask - a.ask)).slice(0, 8);
+  const shown = [...lots].sort(byPrice(up ? 1 : -1)).slice(0, 8);
   return (
     <section className="vault" ref={ref}>
       <header className="vault-head">

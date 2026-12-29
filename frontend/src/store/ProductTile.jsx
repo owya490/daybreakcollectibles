@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import CardArt from './CardArt.jsx';
 import { useShop } from './shop.jsx';
 import { useReveal } from '../lib/motion.js';
-import { aud, cls, LANG_SHORT, gradeOf, typeLabel } from '../lib/util.js';
+import { aud, cls, LANG_SHORT, gradeOf, onRequest, typeLabel } from '../lib/util.js';
 
 export const isNew = (l, days = 14) => Date.now() - new Date(l.createdAt).getTime() < days * 86400000;
 
@@ -48,7 +48,7 @@ export default function ProductTile({ l }) {
         <div className="k">{label}</div>
         <div className="v soft truncate">{value || 'Not stated'}</div>
         <div className="k ink">Price</div>
-        <div className="v price">{aud(l.ask)}</div>
+        <div className="v price">{onRequest(l) ? 'On request' : aud(l.ask)}</div>
         <div className="state">{sold ? 'Sold' : isNew(l) ? 'New in the case' : l.available > 1 ? `${l.available} available` : 'Available'}</div>
         <button className="follow" aria-pressed={wished} aria-label={wished ? `Remove ${name} from wishlist` : `Save ${name} to wishlist`} onClick={(e) => { e.preventDefault(); shop.toggleWish(l.unitId); }}>{wished ? 'Saved' : 'Save'}</button>
       </div>

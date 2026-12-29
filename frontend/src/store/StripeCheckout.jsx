@@ -90,7 +90,7 @@ export default function StripeCheckout() {
             <div className="cline" key={l.unitId} style={{ gridTemplateColumns: '46px 1fr auto' }}>
               <ProductImage product={l.product} compact />
               <div style={{ minWidth: 0 }}><div className="small" style={{ fontWeight: 600 }}>{l.product.name}{l.unit.grade ? ` · ${gradeOf(l.unit)}` : ''}</div><div className="tiny muted">Qty {l.qty}</div>{l.problem && <div className="err tiny">{l.problem}</div>}</div>
-              <b className="small">{aud(l.price * l.qty)}</b>
+              <b className="small">{l.price == null ? '' : aud(l.price * l.qty)}</b>
             </div>
           ))}
           <div style={{ marginTop: 14 }}>

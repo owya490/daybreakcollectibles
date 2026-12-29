@@ -7,7 +7,7 @@ import { useShop } from './shop.jsx';
 import { useHeaderState, useSmoothScroll } from '../lib/motion.js';
 import { useDB, listings, hasDemoData, addNewsletter } from '../data/db.js';
 import { matches, metaLine } from './ProductTile.jsx';
-import { aud, cls, gradeOf } from '../lib/util.js';
+import { aud, cls, gradeOf, priceOf } from '../lib/util.js';
 
 export const JP = { slab: '鑑定品', single: 'シングル', sealed: '未開封', guard: 'アートガード', new: '新着', about: '物語', sets: 'セット' };
 
@@ -58,7 +58,7 @@ function SearchOverlay({ onClose }) {
           <a key={l.unitId} href="#" className={'res' + (i === hl ? ' hl' : '')} onClick={(e) => { e.preventDefault(); go(`/item/${l.unitId}`); }}>
             <ProductImage product={l} compact />
             <div style={{ minWidth: 0 }}><div className="nm truncate">{l.name}{l.grade ? `, ${gradeOf(l)}` : ''}</div><div className="eyebrow muted truncate" style={{ marginTop: 2 }}>{metaLine(l)}{l.language ? ` · ${l.language}` : ''}</div></div>
-            <span className="small">{aud(l.ask)}</span>
+            <span className="small">{priceOf(l)}</span>
           </a>
         ))}
         {q.trim().length >= 2 && <div style={{ marginTop: 22 }}><a href="#" className="link" onClick={(e) => { e.preventDefault(); go(`/search?q=${encodeURIComponent(q.trim())}`); }}>{results.length ? `All results for “${q}”` : 'No exact matches. Search anyway'} <Icon name="arrow" size={14} /></a></div>}
@@ -99,7 +99,7 @@ function CartDrawer() {
             )}
           </div>
           <div className="right">
-            <div>{aud(l.price * l.qty)}</div>
+            <div>{l.price == null ? '' : aud(l.price * l.qty)}</div>
             <button className="btn ghost sm" style={{ padding: 0, marginTop: 4 }} onClick={() => shop.remove(l.unitId)}>Remove</button>
           </div>
         </div>
