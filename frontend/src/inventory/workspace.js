@@ -42,6 +42,11 @@ export async function fetchTradePhoto(photoPath) {
   return result;
 }
 
+/** Store one photo of an item and return its path, ready to save on the item. */
+export async function uploadItemPhoto(itemId, jpeg) {
+  return (await apiFetch('/item-photos', { method: 'POST', body: { itemId, jpeg } })).path;
+}
+
 function normalizeWorkspace(result) {
   return {
     items: [],

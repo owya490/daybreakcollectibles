@@ -34,6 +34,7 @@ function mapItemFromDb(row) {
     price: Number(row.price),
     tradeSaleId: row.trade_sale_id ?? null,
     version: row.version,
+    photos: row.photos ?? [],
     details: Object.fromEntries(Object.entries(detailColumns).map(([key, column]) => [key, row[column] ?? ''])),
   };
 }
@@ -51,6 +52,7 @@ function mapItemToDb(item, { includeCost = true } = {}) {
     market_price: Number(item.market ?? 0),
     price: Number(item.price ?? 0),
     version: item.version ?? 1,
+    photos: item.photos ?? [],
   };
   for (const [key, column] of Object.entries(detailColumns)) {
     row[column] = key === 'acquired' ? item.details?.acquired || null : String(item.details?.[key] ?? '').trim();
@@ -126,15 +128,15 @@ function attachIncomingToSales(salesRows, mappedItems) {
 
 function parseJpegDataUrl(dataUrl) {
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith(jpegPrefix)) {
-    throw Object.assign(new Error('Invalid trade photo.'), { status: 400 });
+    throw Object.assign(new Error('Invalid photo.'), { status: 400 });
   }
   const base64 = dataUrl.slice(jpegPrefix.length);
   const buffer = Buffer.from(base64, 'base64');
   if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
-    throw Object.assign(new Error('Invalid JPEG trade photo.'), { status: 400 });
+    throw Object.assign(new Error('Invalid JPEG photo.'), { status: 400 });
   }
   if (buffer.length > maxPhotoBytes) {
-    throw Object.assign(new Error('Trade photo exceeds 2 MB limit.'), { status: 413 });
+    throw Object.assign(new Error('Photo exceeds 2 MB limit.'), { status: 413 });
   }
   return buffer;
 }
@@ -259,16 +261,22 @@ export function inventoryServer(mode) {
     };
   }
 
-  async function uploadTradePhoto(saleId, dataUrl, token) {
+  // Photos of stock are public, for the shop. Each upload gets a new path, so it can be cached for good.
+  const uploadItemPhoto = (itemId, dataUrl, token) =>
+    uploadPhoto('item-photos', itemId, dataUrl, token, { 'Cache-Control': 'max-age=31536000' });
+  const uploadTradePhoto = (saleId, dataUrl, token) =>
+    uploadPhoto('trade-photos', saleId, dataUrl, token, { 'x-upsert': 'true' });
+
+  async function uploadPhoto(bucket, folder, dataUrl, token, extraHeaders) {
     const buffer = parseJpegDataUrl(dataUrl);
-    const photoPath = `${saleId}/${crypto.randomUUID()}.jpg`;
-    const response = await fetch(`${base}/storage/v1/object/trade-photos/${photoPath}`, {
+    const photoPath = `${folder}/${crypto.randomUUID()}.jpg`;
+    const response = await fetch(`${base}/storage/v1/object/${bucket}/${photoPath}`, {
       method: 'POST',
       headers: {
         apikey,
         Authorization: 'Bearer ' + token,
         'Content-Type': 'image/jpeg',
-        'x-upsert': 'true',
+        ...extraHeaders,
       },
       body: buffer,
       signal: AbortSignal.timeout(20000),
@@ -281,7 +289,7 @@ export function inventoryServer(mode) {
       } catch {
         // non-JSON storage error
       }
-      throw Object.assign(new Error(payload?.message || payload?.error || 'Could not upload trade photo.'), {
+      throw Object.assign(new Error(payload?.message || payload?.error || 'Could not upload the photo.'), {
         status: response.status >= 400 && response.status < 500 ? response.status : 502,
       });
     }
@@ -298,6 +306,23 @@ export function inventoryServer(mode) {
       },
       signal: AbortSignal.timeout(10000),
     }).catch(() => {});
+  }
+
+  async function savedPhotos(filter, headers) {
+    const rows = await restAll(`/rest/v1/items?select=photos&${filter}&order=id`, headers);
+    return rows.flatMap((row) => row.photos);
+  }
+
+  // Called after the database no longer refers to these files. A file left behind does no harm.
+  async function deleteItemPhotos(paths, token) {
+    for (let i = 0; i < paths.length; i += 100) {
+      await fetch(`${base}/storage/v1/object/item-photos`, {
+        method: 'DELETE',
+        headers: { apikey, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefixes: paths.slice(i, i + 100) }),
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => {});
+    }
   }
 
   const install = (server) => {
@@ -432,24 +457,39 @@ export function inventoryServer(mode) {
           });
         }
 
+        // POST /api/personal-inventory/item-photos -> upload one photo of an item
+        if (reqPath === '/item-photos' && req.method === 'POST') {
+          const { itemId, jpeg } = await readJsonBody(req);
+          if (!uuidPattern.test(itemId || '')) return send(400, 'Invalid item id.');
+          return send(200, { path: await uploadItemPhoto(itemId, jpeg, token) });
+        }
+
         // POST /api/personal-inventory/items -> create or update single item
         if (reqPath === '/items' && req.method === 'POST') {
           const { item } = await readJsonBody(req);
           if (!item || typeof item !== 'object') return send(400, 'Invalid item.');
+          const photos = item.photos ?? [];
+          if (!Array.isArray(photos) || !photos.every((path) => photoPathPattern.test(path))) {
+            return send(400, 'Invalid photos.');
+          }
+          const before = uuidPattern.test(item.id || '') ? await savedPhotos(`id=eq.${item.id}`, headers) : [];
           const rows = await restJson('/rest/v1/items?on_conflict=id', {
             method: 'POST',
             headers: upsertHeaders,
             body: mapItemToDb(item),
           });
+          await deleteItemPhotos(before.filter((path) => !photos.includes(path)), token);
           return send(200, { item: mapItemFromDb(rows[0]) });
         }
 
         // DELETE /api/personal-inventory/items -> clear all items
         if (reqPath === '/items' && req.method === 'DELETE') {
+          const photos = await savedPhotos('id=not.is.null', headers);
           await restJson('/rest/v1/items?id=not.is.null', {
             method: 'DELETE',
             headers: { ...headers, Prefer: 'return=minimal' },
           });
+          await deleteItemPhotos(photos, token);
           return send(200, { ok: true });
         }
 
@@ -473,12 +513,14 @@ export function inventoryServer(mode) {
             return send(400, 'Invalid item ids.');
           }
           if (!ids.length) return send(200, { ok: true });
+          const photos = await savedPhotos(`id=in.(${ids.join(',')})`, headers);
           const url = new URL(base + '/rest/v1/items');
           url.searchParams.set('id', `in.(${ids.join(',')})`);
           await restJson(url.pathname + url.search, {
             method: 'DELETE',
             headers: { ...headers, Prefer: 'return=minimal' },
           });
+          await deleteItemPhotos(photos, token);
           return send(200, { ok: true });
         }
 
@@ -495,11 +537,16 @@ export function inventoryServer(mode) {
           if (itemPatch && typeof itemPatch === 'object') {
             const patchRow = mapItemToDb({ ...itemPatch, id: itemId }, { includeCost: false });
             delete patchRow.id;
+            if (!Array.isArray(patchRow.photos) || !patchRow.photos.every((path) => photoPathPattern.test(path))) {
+              return send(400, 'Invalid photos.');
+            }
+            const before = await savedPhotos(`id=eq.${itemId}`, headers);
             await restJson(`/rest/v1/items?id=eq.${itemId}`, {
               method: 'PATCH',
               headers: { ...headers, Prefer: 'return=minimal' },
               body: patchRow,
             });
+            await deleteItemPhotos(before.filter((path) => !patchRow.photos.includes(path)), token);
           }
           await restJson('/rest/v1/rpc/allocate_item_cost', {
             method: 'POST',

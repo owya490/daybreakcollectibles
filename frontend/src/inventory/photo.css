@@ -108,3 +108,25 @@
   font-size: 12px;
   color: var(--quiet);
 }
+
+.ims .item-photos ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.ims .item-photos img {
+  height: 170px;
+  background: var(--paper-2);
+}
+
+.ims .item-thumb {
+  float: left;
+  width: 44px;
+  height: 58px;
+  margin: 0 12px 24px 0;
+  object-fit: contain;
+}

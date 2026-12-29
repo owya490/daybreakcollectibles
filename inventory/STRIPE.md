@@ -25,7 +25,7 @@ The online price is the sale price plus Stripe's domestic card fee, rounded up t
 
 Do these in order, in Stripe test mode first. `/inventory` on this branch needs the migrations, so apply them before running it.
 
-1. Apply the three `20261230…` migrations to the `daybreak-inventory` project. The middle one limits the data to the accounts in `staff`.
+1. Apply the `daybreak-inventory` migrations that the project does not have yet, in order. As of 30 December 2026 those are `20261229055000_simplify_inventory_schema` and the four `20261230…` files. `…090000` limits the data to the accounts in `staff`.
 2. Turn off public sign-ups in that project's Auth settings.
 3. Create a Stripe restricted key with write access to Checkout Sessions and Refunds, and nothing else.
 4. In Stripe, add a webhook to `https://mnoofbxcmnzddnuyvrtr.supabase.co/functions/v1/stripe-webhook` with these events:

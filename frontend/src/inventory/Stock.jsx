@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import Icon from '../components/Icon';
 import { needsCert } from './collectr';
 import { money, pricing, targetPrice, priceScenarios } from './pricing';
-import { fetchTradePhoto } from './workspace';
+import { fetchTradePhoto, uploadItemPhoto } from './workspace';
+import ItemPhotos, { photoSrc } from './ItemPhotos';
 import { needsDetails } from './saleMath';
 
 const detailLabels = {
@@ -177,6 +178,7 @@ export function Stock({ online, items, edit, deleteItems, fees, sell, bulk }) {
                         />
                       </td>
                     <td>
+                      {item.photos?.[0] && <img className="item-thumb" src={photoSrc(item.photos[0])} alt="" loading="lazy" />}
                       <button className="rowlink" onClick={() => edit(item)}>
                         {item.name}
                       </button>
@@ -299,6 +301,9 @@ export function Stock({ online, items, edit, deleteItems, fees, sell, bulk }) {
 export function Editor({ item, items, sales = [], shows = [], saveItem, allocateCost, close, fees, categories:configured }) {
   const isPending = item.id != null && item.cost == null;
   const [error, setError] = useState('');
+  const [id] = useState(() => item.id ?? crypto.randomUUID());
+  const [photos, setPhotos] = useState(item.photos ?? []);
+  const [saving, setSaving] = useState(false);
   const [cost, setCost] = useState(item.cost == null ? '' : item.cost);
   const [keepPending, setKeepPending] = useState(isPending);
   const [price, setPrice] = useState(item.price ?? '');
@@ -341,10 +346,20 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
     const next = {
       ...item,
       ...row,
-      id: item.id ?? crypto.randomUUID(),
+      id,
       details,
     };
+    setSaving(true);
     try {
+      // Keep each path as it arrives, so trying again after a failure does not upload twice.
+      let paths = photos;
+      for (const photo of photos) {
+        if (!photo.startsWith('data:')) continue;
+        const path = await uploadItemPhoto(id, photo);
+        paths = paths.map((p) => (p === photo ? path : p));
+        setPhotos(paths);
+      }
+      next.photos = paths;
       if (item.id != null && (isPending || item.tradeSaleId) && !keepPending) {
         await allocateCost(next.id, next.cost, next);
       } else {
@@ -353,6 +368,7 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
       close();
     } catch (err) {
       setError(err.message);
+      setSaving(false);
     }
   }
   const calculated = targetPrice(Number(cost), fees, Number(target), markup);
@@ -439,6 +455,7 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
           Keep cost pending (allocate later)
         </label>
       )}
+      <ItemPhotos photos={photos} onChange={setPhotos} />
       <details open={needsCert(item)}>
         <summary>Card details{needsCert(item) ? ' · cert number needed' : ''}</summary>
         <div className="fields">
@@ -472,7 +489,7 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
         </div>
       </details>
       {error && <p role="alert">{error}</p>}
-      <button className="primary">{item.id == null ? 'Add to inventory' : 'Save changes'}</button>
+      <button className="primary" disabled={saving}>{saving ? 'Saving…' : item.id == null ? 'Add to inventory' : 'Save changes'}</button>
     </form>
   );
 }

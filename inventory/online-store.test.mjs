@@ -186,6 +186,19 @@ test('a page opened before a sale cannot overwrite the new stock count', async (
   assert.equal(await stock(item), 1);
 });
 
+test('photos show on the shop, and only staff can add or remove them', async () => {
+  const item = await addItem();
+  const path = `${item}/front.jpg`;
+  await db.rows('update items set photos = $2 where id = $1', [item, [path]]);
+  assert.deepEqual((await db.one('select photos from online_listings where id = $1', [item])).photos, [path]);
+  await assert.rejects(db.rows('update items set photos = $2 where id = $1', [item, Array(7).fill(path)]), /items_photos_limit/);
+
+  const upload = () => db.rows(`insert into storage.objects (bucket_id, name) values ('item-photos', $1)`, [path]);
+  await db.rows('grant all on storage.objects to authenticated');
+  await assert.rejects(db.as('authenticated', 'stranger@example.com', upload), /row-level security/);
+  await db.as('authenticated', STAFF, upload);
+});
+
 test('a cert number belongs to one slab', async () => {
   const [one, two] = [await addItem(), await addItem()];
   const certify = (id) => db.rows(`update items set grader = 'PSA', grade = '10', cert = '12345678' where id = $1`, [id]);

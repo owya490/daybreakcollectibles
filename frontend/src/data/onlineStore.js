@@ -1,6 +1,8 @@
 // Cards sold online from the inventory database, through its public Edge Functions
 // (see inventory/supabase/functions). Prices and stock shown here are for display only: the
 // database decides both again at checkout.
+import { itemPhotoUrl } from './itemPhotos.js';
+
 const env = import.meta.env || {};
 const FUNCTIONS = env.VITE_ONLINE_STORE_URL || 'https://mnoofbxcmnzddnuyvrtr.supabase.co/functions/v1';
 const enabled = env.MODE !== 'single' && FUNCTIONS !== 'off';
@@ -41,7 +43,7 @@ export function toListing(row) {
     rarity: row.rarity,
     variant: row.variant === 'Normal' ? '' : row.variant,
     language: languages[/\((JP|CN|TW|KR)\)/.exec(row.name)?.[1]] || '',
-    images: [],
+    images: (row.photos ?? []).map((path) => ({ url: itemPhotoUrl(path) })),
   };
   const unit = {
     id: row.id,
