@@ -14,7 +14,6 @@ export function Labels({ items, saveItem, selectedIds = [] }) {
   const [query, setQuery] = useState('');
   const [counts, setCounts] = useState(() => Object.fromEntries(selectedIds.map(id => [id, 1])));
   const [printing, setPrinting] = useState(false);
-  const [format, setFormat] = useState('qr');
   const [dpi, setDpi] = useState(203);
   const [size, setSize] = useState('2x1');
   const [paper, setPaper] = useState('individual');
@@ -26,7 +25,6 @@ export function Labels({ items, saveItem, selectedIds = [] }) {
   useEffect(() => {
     if (!selectedIds?.length) return;
     setCounts(Object.fromEntries(selectedIds.map((id) => [id, 1])));
-    setFormat('qr');
     previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [selectedIds]);
 
@@ -98,7 +96,7 @@ export function Labels({ items, saveItem, selectedIds = [] }) {
     return mode === 'percent' ? item.market * Number(percent) / 100 : item[mode];
   }
 
-  const previewProps = {selected,counts,size,format,dpi,priceText:item=>labelPrice(item)>0?dollars.format(labelPrice(item)):''};
+  const previewProps = {selected,counts,size,format:'qr',dpi,priceText:item=>labelPrice(item)>0?dollars.format(labelPrice(item)):''};
   const [width, height] = labelSizes[size];
   const labelStyle = { '--ims-label-width': width, '--ims-label-height': height };
   const pageStyle = paper === 'individual'
@@ -127,14 +125,6 @@ export function Labels({ items, saveItem, selectedIds = [] }) {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by name, SKU or category"
             />
-          </label>
-          <label>
-            Code format
-            <select value={format} onChange={(event) => setFormat(event.target.value)}>
-              <option value="barcode">Barcode</option>
-              <option value="qr">QR code</option>
-              <option value="both">QR code and barcode</option>
-            </select>
           </label>
           <label>
             Label size

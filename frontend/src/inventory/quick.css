@@ -1,0 +1,55 @@
+/* Full-screen scan and sell. Big targets, controls near the thumb. */
+.ims dialog.quick { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--paper); color: var(--navy); }
+.ims dialog.quick[open] { display: flex; flex-direction: column; }
+.quick > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--night); }
+.quick:not(.is-filming) > video { visibility: hidden; }
+.quick.is-filming { background: var(--night); }
+.quick-top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: max(10px, env(safe-area-inset-top)) 10px 10px 20px; font-size: 14px; }
+.ims .quick-top button { border: 0; width: 48px; min-height: 48px; padding: 0; color: inherit; background: transparent; }
+.is-filming .quick-top { color: #fff; background: linear-gradient(rgb(6 12 23 / .75), transparent); }
+.quick-stage { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.quick-frame { flex: 1; min-height: 0; display: grid; place-items: center; }
+.quick-frame i { width: min(62vw, 300px, 38vh); aspect-ratio: 1; border: 2px solid #fff; box-shadow: 0 0 0 200vmax rgb(6 12 23 / .35); clip-path: none; }
+.quick-stage { overflow: hidden; }
+.quick-sheet { position: relative; display: grid; gap: 12px; padding: 16px 20px max(20px, env(safe-area-inset-bottom)); background: var(--paper); color: var(--navy); width: 100%; }
+.ims .quick-sheet input[type='search'] { width: 100%; min-height: 52px; font-size: 17px; }
+.quick-unknown { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.quick-matches { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow: auto; }
+.quick-matches li + li { border-top: 1px solid var(--line); }
+.ims .quick-matches button { width: 100%; border: 0; padding: 12px 0; min-height: 56px; display: grid; justify-content: start; justify-items: start; gap: 2px; white-space: normal; text-align: left; }
+.quick-matches span { font: 300 19px/1.25 var(--serif); }
+.quick-matches small { font-size: 13px; color: var(--ink-3); }
+.quick-shoot { background: rgb(6 12 23 / .72); color: #fff; text-align: center; }
+.ims .quick-shoot p { color: #fff; }
+.quick-shoot > div { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.ims .quick-shoot button:not(.quick-shutter) { justify-self: start; border: 0; color: #fff; min-height: 48px; background: transparent; font-size: 16px; }
+.ims .quick-shutter { width: 76px; height: 76px; border-radius: 50%; background: #fff; border: 5px solid rgb(6 12 23 / .9); box-shadow: 0 0 0 3px #fff; }
+.ims .quick-shutter:hover { background: #e4e4df; }
+.quick-page { position: relative; z-index: 1; flex: 1; min-height: 0; overflow: auto; width: min(100%, 520px); margin: 0 auto; padding: 8px 20px max(20px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; }
+.quick-card { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; min-height: min-content; }
+.quick-card > small { font-size: 14px; color: var(--ink-3); }
+.ims .quick-card h2 { font: 300 clamp(26px, 7.5vw, 34px)/1.15 var(--serif); letter-spacing: 0; }
+.ims .quick-price { font-size: 26px; color: var(--navy); }
+.quick-card img { width: 100%; max-height: 24vh; object-fit: contain; }
+.quick-card img.is-large { max-height: 50vh; }
+.quick-qty { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.ims .quick-qty button { width: 52px; min-height: 52px; padding: 0; }
+.quick-qty strong { min-width: 52px; font-size: 22px; }
+.ims .quick-amount { width: 100%; font-size: 15px; margin-top: 10px; justify-items: center; }
+.quick-amount span { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; border-bottom: 1px solid var(--line-2); font: 300 44px/1.2 var(--serif); color: var(--navy); }
+.ims .quick-amount input:not([type='checkbox']) { width: 5.2ch; border: 0; padding: 6px 0; font: inherit; background: transparent; appearance: textfield; }
+.quick-amount input::-webkit-inner-spin-button { appearance: none; }
+.quick-amount span:focus-within { border-color: var(--navy); }
+.ims .quick-amount input:focus-visible { outline: 0; }
+.quick-choices { display: grid; gap: 10px; }
+.ims .quick-choice, .ims .quick-main { width: 100%; min-height: 72px; border: 1px solid var(--navy); padding: 12px 18px; white-space: normal; cursor: pointer; }
+.ims .quick-choice { display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: right; font-size: 14px; color: var(--ink-2); }
+.quick-choice strong { font-size: 19px; font-weight: 400; color: var(--navy); text-align: left; }
+.ims .quick-choice.is-main, .ims .quick-main { background: var(--navy); color: #fff; }
+.ims .quick-choice.is-main strong { color: #fff; }
+.ims .quick-main { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; font-size: 18px; }
+.ims .quick-main:hover, .ims .quick-choice.is-main:hover { background: var(--wine); border-color: var(--wine); }
+.ims .quick-link { border: 0; min-height: 48px; font-size: 15px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.quick-done svg { color: var(--green); }
+@media (max-height: 620px) { .quick-card { justify-content: flex-start; } .ims .quick-choice { min-height: 58px; } }
+@media (prefers-reduced-motion: no-preference) { .ims dialog.quick .quick-page { animation: fade .25s var(--glide); } }

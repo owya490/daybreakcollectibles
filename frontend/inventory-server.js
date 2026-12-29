@@ -136,7 +136,7 @@ async function readJsonBody(req, maxBytes = 4_000_000) {
 
 function formatSupabaseError(status, payload) {
   if (payload?.code === '23505') {
-    return { status: 409, message: 'This SKU already exists. Adjust its quantity in Scan.' };
+    return { status: 409, message: 'This SKU already exists. Edit that item to change its quantity.' };
   }
   const msg = payload?.message || payload?.error || 'Supabase request failed.';
   return { status: status >= 400 && status < 500 ? status : 502, message: msg };

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useBarcodeCamera, CameraPhotoScanButton, findSku } from './Scan';
-import { today, totals, tradeSummary, salesCSV, sellingFee } from './saleMath';
+import { useQrCamera, CameraPhotoScanButton, findSku } from './scanner';
+import { today, totals, tradeSummary, salesCSV, sellingFee, reportRange } from './saleMath';
 import { fetchTradePhoto } from './workspace';
 import { qrImage, pngFile } from './labelImage';
 import { money } from './pricing';
@@ -124,7 +124,7 @@ export function SaleForm({ items, shows = [], saveSale, fees, initial = {}, clos
     if (row) setCustom(false);
   }
 
-  const { camera, video, toggleCamera, scanPhotoFile, decodingPhoto } = useBarcodeCamera(lookup, setError, input);
+  const { camera, video, toggleCamera, scanPhotoFile, decodingPhoto } = useQrCamera(lookup, setError, input);
 
   function updateIncoming(index, patch) {
     setIncoming((rows) => rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
@@ -340,8 +340,8 @@ export function SaleForm({ items, shows = [], saveSale, fees, initial = {}, clos
         <div className="line">
           <input
             ref={input}
-            placeholder="Type or scan QR / barcode"
-            aria-label="Sale barcode"
+            placeholder="Type a SKU or scan a QR code"
+            aria-label="Sale QR code"
             value={sku}
             onChange={(e) => (custom ? setSku(e.target.value) : lookup(e.target.value))}
             onKeyDown={(e) => {
@@ -698,11 +698,55 @@ function TradePhotoViewer({ photoPath, title, close }) {
   );
 }
 
+function SalesReport({ sales, shows }) {
+  const [period, setPeriod] = useState('month');
+  const [custom, setCustom] = useState({ from: today(), to: today() });
+  const { from, to } = period === 'custom' ? custom : reportRange(period, today());
+  const inside = (row) => (!from || row.date >= from) && (!to || row.date <= to);
+  const rows = sales.filter(inside);
+  const events = shows.filter(inside);
+  return (
+    <div className="sales-report stack">
+      <div className="fields">
+        <label>
+          Report period
+          <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+            <option value="month">This month</option>
+            <option value="last-month">Last month</option>
+            <option value="fy">This financial year</option>
+            <option value="all">All time</option>
+            <option value="custom">Choose dates</option>
+          </select>
+        </label>
+        {period === 'custom' && ['from', 'to'].map((key) => (
+          <label key={key}>
+            {key === 'from' ? 'From' : 'To'}
+            <input type="date" value={custom[key]} onChange={(e) => setCustom({ ...custom, [key]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      <SalesSummary sales={rows} shows={events} />
+      <div className="line">
+        <button
+          type="button"
+          className="primary"
+          disabled={!rows.length && !events.length}
+          onClick={() => download(`daybreak-report-${from || 'start'}-to-${to || today()}.csv`, salesCSV(rows, events), 'text/csv')}
+        >
+          Download report
+        </button>
+        <span>{rows.length} {rows.length === 1 ? 'transaction' : 'transactions'}</span>
+      </div>
+    </div>
+  );
+}
+
 export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show, printLabels, editItem }) {
   const [filter, setFilter] = useState(show?.id || 'all');
   const [kind, setKind] = useState('all');
   const [error, setError] = useState('');
   const [viewingPhoto, setViewingPhoto] = useState(null);
+  const [reporting, setReporting] = useState(false);
 
   const channelSubset = filter === 'all' ? sales : sales.filter((s) => (s.showId || 'direct') === filter);
   const { cashSales, tradeSales } = tradeSummary(channelSubset);
@@ -744,10 +788,15 @@ export function Sales({ items = [], sales = [], shows = [], voidSale, sell, show
         >
           Record sale / trade
         </button>
-        <button onClick={() => download('daybreak-sales-' + today() + '.csv', salesCSV(channelSubset, events), 'text/csv')}>
-          Export {show ? 'show ' : ''}report
+        <button aria-expanded={reporting} onClick={() => (show
+          ? download('daybreak-show-' + show.date + '.csv', salesCSV(channelSubset, events), 'text/csv')
+          : setReporting(!reporting))}
+        >
+          {show ? 'Download show report' : 'Generate report'}
         </button>
       </div>
+
+      {reporting && <SalesReport sales={channelSubset} shows={events} />}
 
       <SalesSummary sales={channelSubset} shows={events} />
 

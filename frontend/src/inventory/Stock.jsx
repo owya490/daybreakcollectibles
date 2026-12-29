@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Icon from '../components/Icon';
 import { money, pricing, targetPrice, priceScenarios } from './pricing';
 import { fetchTradePhoto } from './workspace';
+import { needsDetails } from './saleMath';
 
 const prices = { cost: 'Buy cost', market: 'Market', price: 'Price' };
 const categories = (items) => [...new Set(items.map((i) => i.category))].sort();
@@ -20,10 +21,10 @@ const orders = {
   least: 'Lowest profit',
 };
 
-export function Stock({ items, edit, deleteItems, report, fees, sell, printLabels, bulk }) {
+export function Stock({ items, edit, deleteItems, fees, sell, bulk }) {
   const [q, query] = useState('');
   const [cat, filter] = useState('');
-  const [order, sort] = useState(report ? 'profit' : 'latest');
+  const [order, sort] = useState('latest');
   const [page, flip] = useState(0);
   const [selected, select] = useState([]);
   const [pendingOnly, setPendingOnly] = useState(false);
@@ -81,7 +82,7 @@ export function Stock({ items, edit, deleteItems, report, fees, sell, printLabel
           <Icon name="search" size={17} />
           <input
             type="search"
-            placeholder="Search name or barcode…"
+            placeholder="Search name or SKU…"
             value={q}
             onChange={(e) => change(query, e.target.value)}
           />
@@ -106,14 +107,14 @@ export function Stock({ items, edit, deleteItems, report, fees, sell, printLabel
             aria-pressed={pendingOnly}
             onClick={() => change(setPendingOnly, !pendingOnly)}
           >
-            Cost pending ({pendingCount})
+            To finish ({pendingCount})
           </button>
         )}
         <small>
           {filtered.length} of {items.length} items
         </small>
         {!!selected.length && (
-          <><button onClick={()=>bulk(selected)}>Edit prices</button><button onClick={()=>printLabels(selected)}>Print labels</button>
+          <><button onClick={()=>bulk(selected)}>Edit prices</button>
           <button className="danger" onClick={remove}>
             Remove ({selected.length})
           </button></>
@@ -121,10 +122,9 @@ export function Stock({ items, edit, deleteItems, report, fees, sell, printLabel
       </div>
       {rows.length ? (
         <div className="scroll">
-          <table>
+          <table className="stock">
             <thead>
               <tr>
-                {!report && (
                   <th>
                     <input
                       type="checkbox"
@@ -133,7 +133,6 @@ export function Stock({ items, edit, deleteItems, report, fees, sell, printLabel
                       onChange={(e) => select(e.target.checked ? filtered.map((i) => i.id) : [])}
                     />
                   </th>
-                )}
                 {headers.map((h) => (
                   <th key={h}>{h}</th>
                 ))}
@@ -146,8 +145,7 @@ export function Stock({ items, edit, deleteItems, report, fees, sell, printLabel
                 const gain = profit(item, fees);
                 return (
                   <tr key={item.id}>
-                    {!report && (
-                      <td>
+                    <td>
                         <input
                           type="checkbox"
                           aria-label={'Select ' + item.name}
@@ -161,7 +159,6 @@ export function Stock({ items, edit, deleteItems, report, fees, sell, printLabel
                           }
                         />
                       </td>
-                    )}
                     <td>
                       <button className="rowlink" onClick={() => edit(item)}>
                         {item.name}
@@ -174,16 +171,14 @@ export function Stock({ items, edit, deleteItems, report, fees, sell, printLabel
                     <td>
                       <span className="category">{item.category}</span>
                     </td>
-                    <td><div className="line">{item.qty}{!report && <button disabled={item.qty<1} onClick={()=>sell({item})}>Sell</button>}</div></td>
+                    <td><div className="line"><span>{item.qty}<i> in stock</i></span><button disabled={item.qty<1} onClick={()=>sell({item})}>Sell</button></div></td>
                     <td>
                       {item.cost == null ? (
                         <div className="line">
                           <span className="pending-pill">Pending</span>
-                          {!report && (
-                            <button type="button" className="allocate-btn" onClick={() => edit(item)}>
-                              Allocate
+                          <button type="button" className="allocate-btn" onClick={() => edit(item)}>
+                              {needsDetails(item) ? 'Finish' : 'Add cost'}
                             </button>
-                          )}
                         </div>
                       ) : (
                         money(item.cost)
@@ -197,9 +192,7 @@ export function Stock({ items, edit, deleteItems, report, fees, sell, printLabel
                           <small>
                             {item.cost == null
                               ? 'Cost pending'
-                              : report
-                                ? ((100 * net(price(item))) / price(item)).toFixed(1) + '% margin'
-                                : money(net(price(item))) + ' net'}
+                              : money(net(price(item))) + ' net'}
                           </small>
                         )}
                       </td>
@@ -241,11 +234,11 @@ export function Stock({ items, edit, deleteItems, report, fees, sell, printLabel
               <path d="M79 10v10m-5-5h10M12 51v8m-4-4h8" strokeLinecap="round" />
             </g>
           </svg>
-          <h2>{items.length ? 'No matching items' : report ? 'No stock to report' : 'No inventory yet'}</h2>
+          <h2>{items.length ? 'No matching items' : 'No inventory yet'}</h2>
           <p>
             {items.length
-              ? 'Try a different name, barcode or category.'
-              : 'Add a product, scan a barcode or import a spreadsheet to get started.'}
+              ? 'Try a different name, SKU or category.'
+              : 'Add a single item, or a whole batch at once.'}
           </p>
           {items.length ? (
             <button
@@ -311,7 +304,7 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
     if (!row.name || !row.category) return setError('Enter a name and category.');
     if (!row.sku) row.sku = 'DB-' + crypto.randomUUID().slice(0, 8).toUpperCase();
     if (items.some((i) => i.id !== item.id && i.sku.toLowerCase() === row.sku.toLowerCase()))
-      return setError('This SKU already exists. Adjust its quantity in Scan.');
+      return setError('This SKU already exists. Edit that item to change its quantity.');
     if (!keepPending && isPending && cost === '')
       return setError('Enter an allocated buy cost or keep cost pending.');
     for (const k of ['qty', ...Object.keys(prices)]) row[k] = Number(row[k]);
@@ -335,10 +328,12 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
   const calculated = targetPrice(Number(cost), fees, Number(target), markup);
   return (
     <form onSubmit={submit} className="stack">
-      <h2>{item.id == null ? 'Add item' : isPending ? 'Allocate trade cost' : 'Edit item'}</h2>
+      {item.id != null && <h2>{needsDetails(item) ? 'Finish this trade-in' : isPending ? 'Add its cost' : 'Edit item'}</h2>}
       {isPending && (
         <p className="cost-pending-banner">
-          Traded-in item with pending cost. Enter its allocated buy cost below to finalize trade profit.
+          {needsDetails(item)
+            ? 'Taken at a show with just a photo. Name the card and enter what it was worth to you.'
+            : 'This item has no buy cost yet. Enter it below so profit adds up.'}
         </p>
       )}
       {linkedTrade && (
@@ -356,11 +351,11 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
       )}
       <label>
         Product name
-        <input autoFocus={!isPending} name="name" defaultValue={item.name} required />
+        <input autoFocus={!isPending || needsDetails(item)} onFocus={(e) => needsDetails(item) && e.target.select()} name="name" defaultValue={item.name} required />
       </label>
       <div className="fields">
         <label>
-          Barcode / SKU
+          SKU
           <input name="sku" placeholder="Auto-generate" defaultValue={item.sku} />
         </label>
         <label>
@@ -385,7 +380,7 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
               min="0"
               step={key==='cost'?'any':'.01'}
               placeholder={key === 'cost' && keepPending ? 'Pending' : '0.00'}
-              autoFocus={key === 'cost' && isPending}
+              autoFocus={key === 'cost' && isPending && !needsDetails(item)}
               {...(key === 'cost'
                 ? {
                     value: cost,
