@@ -68,7 +68,7 @@ export default function ProductPage() {
             {product.demo && <span className="badge grey">Sample</span>}
           </div>
           <h1 style={{ marginTop: 14 }}>{product.name}</h1>
-          <p className="sub">{[product.set, product.number].filter(Boolean).join(', ')}{unit.grade ? ` · ${gradeOf(unit)}` : ''}</p>
+          <p className="sub">{[[product.set, product.number].filter(Boolean).join(', '), unit.grade && gradeOf(unit)].filter(Boolean).join(' · ')}</p>
           <div className="pdp-price">{aud(unit.ask)}</div>
           {unit.online && <p className="tiny muted">Online price, including our cost of taking payment online.</p>}
           <div className="pdp-status">

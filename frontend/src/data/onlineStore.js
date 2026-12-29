@@ -40,6 +40,7 @@ function describeSet(row, pieces) {
 /** Shape an inventory row like the catalogue records the shop already knows how to show. */
 export function toListing(row) {
   const pieces = row.pieces ?? [];
+  const ownPhotos = Boolean(row.photos?.length);
   if (pieces.length) row = describeSet(row, pieces);
   const type = pieces.length ? typeOf(pieces[0]) : typeOf(row);
   const graded = row.grade ? ` ${row.grader} ${row.grade}` : '';
@@ -65,6 +66,8 @@ export function toListing(row) {
     online: true,
     sku: row.sku,
     pieces,
+    // Sealed products and whole sets are photographed on white; cards and slabs are cropped to their edge.
+    photo: product.images.length && (type === 'sealed' || (pieces.length && ownPhotos) ? 'on-white' : 'cropped'),
     ask: row.unit_amount / 100,
     qty: row.available,
     status: 'available',

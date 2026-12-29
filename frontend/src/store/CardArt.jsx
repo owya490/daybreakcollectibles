@@ -13,7 +13,7 @@ const GRADES = { 10: 'Gem Mint', 9: 'Mint', 8: 'Near Mint-Mint', 7: 'Near Mint',
  */
 export default function CardArt({ l, index = 0, className, compact = true }) {
   if (l.type !== 'slab' || !l.grade || !isScan(l.images?.[index])) {
-    return <div className={cls('piece', l.type === 'guard' && 'cutout', className)}><ProductImage product={l} index={index} compact={compact} /></div>;
+    return <div className={cls('piece', l.type === 'guard' ? 'cutout' : l.photo, className)}><ProductImage product={l} index={index} compact={compact} /></div>;
   }
   return (
     <div className={cls('piece', 'case', className)}>

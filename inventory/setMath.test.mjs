@@ -39,3 +39,13 @@ test('the shop describes a set by what its pieces share', () => {
   const mixed = toListing({ ...row, pieces: [piece('1'), piece('2', { grade: '9' })] });
   assert.equal(mixed.unit.grade, '');
 });
+
+test('photos on white are told apart from cropped ones', () => {
+  const row = { id: 'x', sku: 's', name: 'Item', unit_amount: 100, available: 1, photos: ['a/b.jpg'] };
+  const photo = (extra) => toListing({ ...row, ...extra }).unit.photo;
+  assert.equal(photo({ category: 'Sealed' }), 'on-white');
+  assert.equal(photo({ category: 'Slabs', grade: '10' }), 'cropped');
+  const piece = { name: 'a', category: 'Slabs', grade: '10', qty: 1, photo: 'c/d.jpg' };
+  assert.equal(photo({ category: 'Sets', pieces: [piece, piece] }), 'on-white');
+  assert.equal(photo({ category: 'Sets', pieces: [piece, piece], photos: [] }), 'cropped');
+});
