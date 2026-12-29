@@ -1,0 +1,524 @@
+import crypto from 'node:crypto';
+import { loadEnv } from 'vite';
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const photoPathPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/i;
+const jpegPrefix = 'data:image/jpeg;base64,';
+const maxPhotoBytes = 2 * 1024 * 1024;
+const defaultCategories = ['Pokémon', 'Supplies', 'Other'];
+
+function mapItemFromDb(row) {
+  return {
+    id: row.id,
+    sku: row.sku,
+    name: row.name,
+    category: row.category,
+    qty: Number(row.qty),
+    cost: row.cost == null ? null : Number(row.cost),
+    market: Number(row.market_price),
+    price: Number(row.price),
+    tradeSaleId: row.trade_sale_id ?? null,
+  };
+}
+
+function mapItemToDb(item, { includeCost = true } = {}) {
+  const id = item.id && uuidPattern.test(item.id) ? item.id : crypto.randomUUID();
+  const sku = String(item.sku ?? '').trim() || `DB-${id.slice(0, 8).toUpperCase()}`;
+  const row = {
+    id,
+    sku,
+    name: String(item.name ?? '').trim(),
+    category: String(item.category ?? 'Pokémon').trim() || 'Pokémon',
+    qty: Number(item.qty ?? 0),
+    market_price: Number(item.market ?? 0),
+    price: Number(item.price ?? 0),
+  };
+  if (includeCost) {
+    row.cost = item.cost == null || item.cost === '' ? null : Number(item.cost);
+  }
+  return row;
+}
+
+function mapShowFromDb(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    date: row.event_date,
+    expenses: Array.isArray(row.expenses) ? row.expenses : [],
+    notes: row.notes ?? '',
+  };
+}
+
+function mapShowToDb(show) {
+  return {
+    id: show.id && uuidPattern.test(show.id) ? show.id : crypto.randomUUID(),
+    name: String(show.name ?? '').trim(),
+    event_date: show.date,
+    expenses: Array.isArray(show.expenses) ? show.expenses : [],
+    notes: String(show.notes ?? ''),
+  };
+}
+
+function mapSettingsFromDb(row) {
+  return {
+    fees: Array.isArray(row?.fees) ? row.fees : [],
+    categories: Array.isArray(row?.categories) ? row.categories : defaultCategories,
+  };
+}
+
+function attachIncomingToSales(salesRows, mappedItems) {
+  const incomingBySaleId = new Map();
+  for (const item of mappedItems) {
+    if (!item.tradeSaleId) continue;
+    let list = incomingBySaleId.get(item.tradeSaleId);
+    if (!list) {
+      list = [];
+      incomingBySaleId.set(item.tradeSaleId, list);
+    }
+    list.push({ ...item });
+  }
+
+  return salesRows.map((row) => {
+    const incoming = incomingBySaleId.get(row.id);
+    const sale = {
+      id: row.id,
+      date: row.sale_date,
+      showId: row.show_id ?? null,
+      itemId: row.item_id ?? null,
+      sku: row.sku ?? '',
+      name: row.name,
+      qty: Number(row.qty),
+      price: Number(row.unit_price),
+      cost: Number(row.unit_cost),
+      fee: Number(row.unit_fee),
+      payment: row.payment_method,
+      photoPath: row.photo_path ?? null,
+    };
+    if (incoming?.length || row.payment_method === 'trade' || row.payment_method === 'mixed') {
+      sale.incoming = incoming || [];
+    }
+    return sale;
+  });
+}
+
+function parseJpegDataUrl(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith(jpegPrefix)) {
+    throw Object.assign(new Error('Invalid trade photo.'), { status: 400 });
+  }
+  const base64 = dataUrl.slice(jpegPrefix.length);
+  const buffer = Buffer.from(base64, 'base64');
+  if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
+    throw Object.assign(new Error('Invalid JPEG trade photo.'), { status: 400 });
+  }
+  if (buffer.length > maxPhotoBytes) {
+    throw Object.assign(new Error('Trade photo exceeds 2 MB limit.'), { status: 413 });
+  }
+  return buffer;
+}
+
+async function readJsonBody(req, maxBytes = 4_000_000) {
+  let body = '';
+  req.setEncoding('utf8');
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > maxBytes) {
+      throw Object.assign(new Error('Request payload too large.'), { status: 413 });
+    }
+  }
+  if (!body) return {};
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw Object.assign(new Error('Invalid JSON payload.'), { status: 400 });
+  }
+}
+
+function formatSupabaseError(status, payload) {
+  if (payload?.code === '23505') {
+    return { status: 409, message: 'This SKU already exists. Adjust its quantity in Scan.' };
+  }
+  const msg = payload?.message || payload?.error || 'Supabase request failed.';
+  return { status: status >= 400 && status < 500 ? status : 502, message: msg };
+}
+
+// This middleware belongs only on a local Vite server, never a public endpoint.
+export function inventoryServer(mode) {
+  const key = loadEnv(mode, process.cwd(), 'INVENTORY_').INVENTORY_WORKSPACE_KEY;
+  const base = 'https://mnoofbxcmnzddnuyvrtr.supabase.co';
+  const apikey = 'sb_publishable_I7Rc8WjgHnzSYjn3Iq5cYg_U1GgLiqI';
+  let session;
+
+  async function accessToken() {
+    if (session?.expires_at > Date.now() / 1000 + 60) return session.access_token;
+    const response = await fetch(base + '/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      headers: { apikey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'inventory@daybreak.invalid', password: key }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error('Inventory authentication failed.');
+    session = await response.json();
+    return session.access_token;
+  }
+
+  async function restJson(path, { method = 'GET', headers, body, timeout = 15000 } = {}) {
+    const response = await fetch(base + path, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(timeout),
+    });
+    const text = await response.text();
+    const payload = text ? JSON.parse(text) : null;
+    if (!response.ok) {
+      const { status, message } = formatSupabaseError(response.status, payload);
+      throw Object.assign(new Error(message), { status });
+    }
+    return payload;
+  }
+
+  async function fetchItemsAndSales(headers) {
+    const [itemRows, saleRows] = await Promise.all([
+      restJson('/rest/v1/items?select=*&order=created_at.asc,id.asc', { headers }),
+      restJson('/rest/v1/sales?select=*&order=sale_date.desc,created_at.desc', { headers }),
+    ]);
+    const items = itemRows.map(mapItemFromDb);
+    const sales = attachIncomingToSales(saleRows, items);
+    return { items, sales };
+  }
+
+  async function uploadTradePhoto(saleId, dataUrl, token) {
+    const buffer = parseJpegDataUrl(dataUrl);
+    const photoPath = `${saleId}/${crypto.randomUUID()}.jpg`;
+    const response = await fetch(`${base}/storage/v1/object/trade-photos/${photoPath}`, {
+      method: 'POST',
+      headers: {
+        apikey,
+        Authorization: 'Bearer ' + token,
+        'Content-Type': 'image/jpeg',
+        'x-upsert': 'true',
+      },
+      body: buffer,
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      let payload = null;
+      try {
+        payload = text ? JSON.parse(text) : null;
+      } catch {
+        // non-JSON storage error
+      }
+      throw Object.assign(new Error(payload?.message || payload?.error || 'Could not upload trade photo.'), {
+        status: response.status >= 400 && response.status < 500 ? response.status : 502,
+      });
+    }
+    return photoPath;
+  }
+
+  async function deleteTradePhoto(photoPath, token) {
+    if (!photoPath || !photoPathPattern.test(photoPath)) return;
+    await fetch(`${base}/storage/v1/object/trade-photos/${photoPath}`, {
+      method: 'DELETE',
+      headers: {
+        apikey,
+        Authorization: 'Bearer ' + token,
+      },
+      signal: AbortSignal.timeout(10000),
+    }).catch(() => {});
+  }
+
+  const install = (server) => {
+    server.middlewares.use('/api/personal-inventory', async (req, res) => {
+      const send = (status, data) => {
+        res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(data));
+      };
+      if (
+        !['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) ||
+        !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host) ||
+        req.headers['sec-fetch-site'] !== 'same-origin' ||
+        req.headers['x-daybreak'] !== 'inventory'
+      ) {
+        return send(403, 'Local access only.');
+      }
+      if (!key) return send(503, 'Missing INVENTORY_WORKSPACE_KEY in frontend/.env.local');
+
+      const reqPath = (req.url || '/').split('?')[0];
+      try {
+        const token = await accessToken();
+        const headers = {
+          apikey,
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        };
+        const upsertHeaders = {
+          ...headers,
+          Prefer: 'resolution=merge-duplicates,return=representation',
+        };
+
+        // GET /api/personal-inventory -> load full workspace from 4 tables
+        if ((reqPath === '/' || reqPath === '') && req.method === 'GET') {
+          const [{ items, sales }, showRows, settingsRows] = await Promise.all([
+            fetchItemsAndSales(headers),
+            restJson('/rest/v1/shows?select=*&order=event_date.desc,created_at.desc', { headers }),
+            restJson('/rest/v1/settings?id=eq.main&select=*', { headers }),
+          ]);
+          const shows = showRows.map(mapShowFromDb);
+          const settings = mapSettingsFromDb(settingsRows[0]);
+          return send(200, { items, shows, sales, ...settings });
+        }
+
+        // POST /api/personal-inventory/photos -> upload trade photo to Storage
+        if (reqPath === '/photos' && req.method === 'POST') {
+          const { saleId, jpeg } = await readJsonBody(req);
+          if (!uuidPattern.test(saleId || '')) return send(400, 'Invalid sale id.');
+          const photoPath = await uploadTradePhoto(saleId, jpeg, token);
+          return send(200, { photoPath });
+        }
+
+        // GET /api/personal-inventory/photos/* -> download trade photo from Storage
+        if (reqPath.startsWith('/photos/')) {
+          if (req.method !== 'GET') return send(405, 'Unsupported method.');
+          const photoPath = reqPath
+            .slice('/photos/'.length)
+            .split('/')
+            .map((segment) => decodeURIComponent(segment))
+            .join('/');
+          if (!photoPathPattern.test(photoPath)) return send(400, 'Invalid photo path.');
+          const response = await fetch(`${base}/storage/v1/object/authenticated/trade-photos/${photoPath}`, {
+            headers: {
+              apikey,
+              Authorization: 'Bearer ' + token,
+            },
+            signal: AbortSignal.timeout(15000),
+          });
+          if (response.status === 404 || response.status === 400) {
+            return send(404, 'Trade photo not found.');
+          }
+          if (!response.ok) return send(502, 'Could not fetch trade photo.');
+          const buffer = Buffer.from(await response.arrayBuffer());
+          return send(200, {
+            path: photoPath,
+            jpeg: jpegPrefix + buffer.toString('base64'),
+          });
+        }
+
+        // POST /api/personal-inventory/items -> create or update single item
+        if (reqPath === '/items' && req.method === 'POST') {
+          const { item } = await readJsonBody(req);
+          if (!item || typeof item !== 'object') return send(400, 'Invalid item.');
+          const rows = await restJson('/rest/v1/items?on_conflict=id', {
+            method: 'POST',
+            headers: upsertHeaders,
+            body: mapItemToDb(item),
+          });
+          return send(200, { item: mapItemFromDb(rows[0]) });
+        }
+
+        // DELETE /api/personal-inventory/items -> clear all items
+        if (reqPath === '/items' && req.method === 'DELETE') {
+          await restJson('/rest/v1/items?id=not.is.null', {
+            method: 'DELETE',
+            headers: { ...headers, Prefer: 'return=minimal' },
+          });
+          return send(200, { ok: true });
+        }
+
+        // POST /api/personal-inventory/items/bulk -> bulk upsert items
+        if (reqPath === '/items/bulk' && req.method === 'POST') {
+          const { items } = await readJsonBody(req, 10_000_000);
+          if (!Array.isArray(items)) return send(400, 'Invalid items list.');
+          if (!items.length) return send(200, { items: [] });
+          const rows = await restJson('/rest/v1/items?on_conflict=id', {
+            method: 'POST',
+            headers: upsertHeaders,
+            body: items.map((item) => mapItemToDb(item)),
+          });
+          return send(200, { items: rows.map(mapItemFromDb) });
+        }
+
+        // POST /api/personal-inventory/items/delete -> delete selected items
+        if (reqPath === '/items/delete' && req.method === 'POST') {
+          const { ids } = await readJsonBody(req);
+          if (!Array.isArray(ids) || !ids.every((id) => uuidPattern.test(id))) {
+            return send(400, 'Invalid item ids.');
+          }
+          if (!ids.length) return send(200, { ok: true });
+          const url = new URL(base + '/rest/v1/items');
+          url.searchParams.set('id', `in.(${ids.join(',')})`);
+          await restJson(url.pathname + url.search, {
+            method: 'DELETE',
+            headers: { ...headers, Prefer: 'return=minimal' },
+          });
+          return send(200, { ok: true });
+        }
+
+        // POST /api/personal-inventory/items/:id/allocate-cost
+        const allocateMatch = /^\/items\/([^/]+)\/allocate-cost$/.exec(reqPath);
+        if (allocateMatch && req.method === 'POST') {
+          const itemId = decodeURIComponent(allocateMatch[1]);
+          if (!uuidPattern.test(itemId)) return send(400, 'Invalid item id.');
+          const { cost, itemPatch } = await readJsonBody(req);
+          const numericCost = Number(cost);
+          if (!Number.isFinite(numericCost) || numericCost < 0) {
+            return send(400, 'Enter a valid non-negative cost.');
+          }
+          if (itemPatch && typeof itemPatch === 'object') {
+            const patchRow = mapItemToDb({ ...itemPatch, id: itemId }, { includeCost: false });
+            delete patchRow.id;
+            await restJson(`/rest/v1/items?id=eq.${itemId}`, {
+              method: 'PATCH',
+              headers: { ...headers, Prefer: 'return=minimal' },
+              body: patchRow,
+            });
+          }
+          await restJson('/rest/v1/rpc/allocate_item_cost', {
+            method: 'POST',
+            headers,
+            body: { p_item_id: itemId, p_cost: numericCost },
+          });
+          const state = await fetchItemsAndSales(headers);
+          return send(200, state);
+        }
+
+        // POST /api/personal-inventory/sales -> create or update sale/trade via RPC
+        if (reqPath === '/sales' && req.method === 'POST') {
+          const { sale, photo } = await readJsonBody(req);
+          if (!sale || typeof sale !== 'object') return send(400, 'Invalid sale.');
+
+          const saleId = sale.id && uuidPattern.test(sale.id) ? sale.id : crypto.randomUUID();
+          let previousPhotoPath = null;
+          if (sale.id && uuidPattern.test(sale.id) && (photo !== undefined || sale.photoPath === null)) {
+            const existing = await restJson(`/rest/v1/sales?id=eq.${saleId}&select=photo_path`, { headers });
+            previousPhotoPath = existing[0]?.photo_path ?? null;
+          }
+
+          let photoPath = sale.photoPath ?? null;
+          let uploadedPhotoPath = null;
+          if (photo) {
+            uploadedPhotoPath = await uploadTradePhoto(saleId, photo, token);
+            photoPath = uploadedPhotoPath;
+          } else if (photoPath && !photoPathPattern.test(photoPath)) {
+            return send(400, 'Invalid photo path.');
+          }
+
+          const pSale = {
+            id: saleId,
+            sale_date: sale.date,
+            show_id: sale.showId || null,
+            item_id: sale.itemId || null,
+            sku: sale.sku ?? '',
+            name: sale.name,
+            qty: Number(sale.qty),
+            unit_price: Number(sale.price ?? 0),
+            unit_cost: Number(sale.cost ?? 0),
+            unit_fee: Number(sale.fee ?? 0),
+            payment_method: sale.payment || 'cash',
+            photo_path: photoPath,
+          };
+          const pIncoming = (Array.isArray(sale.incoming) ? sale.incoming : []).map((inc) => ({
+            id: inc.id && uuidPattern.test(inc.id) ? inc.id : crypto.randomUUID(),
+            sku: String(inc.sku ?? '').trim(),
+            name: String(inc.name ?? '').trim(),
+            category: String(inc.category ?? 'Singles').trim() || 'Singles',
+            qty: Number(inc.qty),
+            cost: inc.cost == null || inc.cost === '' ? null : Number(inc.cost),
+            market_price: Number(inc.market ?? 0),
+            price: Number(inc.price ?? 0),
+          }));
+
+          try {
+            await restJson('/rest/v1/rpc/record_sale_or_trade', {
+              method: 'POST',
+              headers,
+              body: { p_sale: pSale, p_incoming: pIncoming },
+              timeout: 20000,
+            });
+          } catch (err) {
+            if (uploadedPhotoPath) await deleteTradePhoto(uploadedPhotoPath, token);
+            throw err;
+          }
+
+          if (previousPhotoPath && previousPhotoPath !== photoPath) {
+            await deleteTradePhoto(previousPhotoPath, token);
+          }
+
+          const state = await fetchItemsAndSales(headers);
+          const savedSale = state.sales.find((s) => s.id === saleId) || null;
+          return send(200, { sale: savedSale, ...state });
+        }
+
+        // DELETE /api/personal-inventory/sales/:id -> void sale/trade via RPC
+        const saleIdMatch = /^\/sales\/([^/]+)$/.exec(reqPath);
+        if (saleIdMatch && req.method === 'DELETE') {
+          const saleId = decodeURIComponent(saleIdMatch[1]);
+          if (!uuidPattern.test(saleId)) return send(400, 'Invalid sale id.');
+          const voided = await restJson('/rest/v1/rpc/void_sale', {
+            method: 'POST',
+            headers,
+            body: { p_sale_id: saleId },
+          });
+          if (voided?.photo_path) {
+            await deleteTradePhoto(voided.photo_path, token);
+          }
+          const state = await fetchItemsAndSales(headers);
+          return send(200, state);
+        }
+
+        // POST /api/personal-inventory/shows -> create or update show
+        if (reqPath === '/shows' && req.method === 'POST') {
+          const { show } = await readJsonBody(req);
+          if (!show || typeof show !== 'object') return send(400, 'Invalid show.');
+          const showRows = await restJson('/rest/v1/shows?on_conflict=id', {
+            method: 'POST',
+            headers: upsertHeaders,
+            body: mapShowToDb(show),
+          });
+          return send(200, { show: mapShowFromDb(showRows[0]) });
+        }
+
+        // DELETE /api/personal-inventory/shows/:id -> delete show (FK sets sales.show_id = null)
+        const showIdMatch = /^\/shows\/([^/]+)$/.exec(reqPath);
+        if (showIdMatch && req.method === 'DELETE') {
+          const showId = decodeURIComponent(showIdMatch[1]);
+          if (!uuidPattern.test(showId)) return send(400, 'Invalid show id.');
+          await restJson(`/rest/v1/shows?id=eq.${showId}`, {
+            method: 'DELETE',
+            headers: { ...headers, Prefer: 'return=minimal' },
+          });
+          return send(200, { ok: true });
+        }
+
+        // PATCH /api/personal-inventory/settings -> update fees, categories
+        if (reqPath === '/settings' && req.method === 'PATCH') {
+          const patch = await readJsonBody(req);
+          if (!patch || typeof patch !== 'object') return send(400, 'Invalid settings.');
+          const allowed = {};
+          if (Object.hasOwn(patch, 'fees')) allowed.fees = patch.fees;
+          if (Object.hasOwn(patch, 'categories')) allowed.categories = patch.categories;
+          if (!Object.keys(allowed).length) return send(400, 'No valid settings fields provided.');
+          const rows = await restJson('/rest/v1/settings?on_conflict=id', {
+            method: 'POST',
+            headers: upsertHeaders,
+            body: { id: 'main', ...allowed },
+          });
+          return send(200, mapSettingsFromDb(rows[0]));
+        }
+
+        return send(404, 'Not found.');
+      } catch (err) {
+        const status = Number.isInteger(err?.status) ? err.status : 502;
+        const message =
+          Number.isInteger(err?.status) && err.message
+            ? err.message
+            : 'Could not reach inventory. Check your connection.';
+        return send(status, message);
+      }
+    });
+  };
+
+  return { name: 'daybreak-inventory', configureServer: install, configurePreviewServer: install };
+}

@@ -1,0 +1,214 @@
+.ims button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:var(--cream)}
+.ims .inline-check {display:flex;align-items:center;gap:7px}
+.ims .ims-tools,.ims .ims-tools .panel,.ims .fields select,.ims .stack label{min-width:0}
+.ims .ims-tools .line h2 {margin:0 auto 0 0}
+.ims .ims-tool-list li{flex-wrap:wrap}
+.ims .ims-tool-summary {margin:12px 0}
+.ims .ims-tool-summary div:last-child{background:var(--navy);color:var(--cream)}
+.ims .ims-tools .line button {font-size:12px}
+.ims .ims-tool-summary div{flex:1 1 105px}
+.ims .ims-tool-summary dt{font-size:12px}
+.ims .titlebar button+button{margin-left:0}
+.ims nav {gap:clamp(6px,1.2vw,20px)}
+.ims .stack .line input {min-width:90px}
+
+.ims .payment-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ims .payment-modes button {
+  padding: 8px 10px;
+  font-size: 13px;
+  white-space: normal;
+  text-align: center;
+}
+
+.ims .trade-section {
+  padding: 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+}
+.ims .trade-section-head {
+  justify-content: space-between;
+}
+.ims .trade-section-head h3 {
+  margin: 0;
+}
+.ims .trade-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--quiet);
+}
+.ims .trade-card-row {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.ims .trade-card-head {
+  justify-content: space-between;
+}
+.ims .trade-totals-preview {
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--paper-2);
+  font-size: 13px;
+}
+
+.ims .trade-done-list h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.ims .trade-done-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+}
+.ims .trade-done-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.ims .trade-done-list li + li {
+  border-top: 1px solid var(--line);
+}
+.ims .trade-done-list small {
+  display: block;
+  color: var(--quiet);
+  margin-top: 2px;
+}
+.ims .trade-done-item {
+  align-items: center;
+}
+.ims .trade-done-qr {
+  display: block;
+  flex-shrink: 0;
+  width: 76px;
+  height: 76px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: #fff;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+.ims .trade-done-meta {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.ims .sales-summaries {
+  display: grid;
+  gap: 4px;
+}
+.ims .trade-summary-bar div {
+  background: #f5efe2;
+  color: var(--navy-deep);
+}
+.ims .trade-summary-bar div:last-child {
+  background: #3d3560;
+  color: var(--cream);
+}
+.ims .sales-kind-tabs {
+  margin: 8px 0 12px;
+  gap: 6px;
+}
+.ims .pay-badge,
+.ims .pending-pill,
+.ims .trade-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.ims .pay-cash {
+  background: #e6f4ec;
+  color: #176548;
+}
+.ims .pay-trade {
+  background: #ebe7fb;
+  color: #4a3b96;
+}
+.ims .pay-mixed {
+  background: #fdf0db;
+  color: #8f5609;
+}
+.ims .pending-pill {
+  background: #fdf0db;
+  color: #8f5609;
+}
+.ims .trade-tag {
+  background: #ebe7fb;
+  color: #4a3b96;
+  margin-left: 6px;
+}
+
+.ims .trade-in-cell {
+  display: grid;
+  gap: 4px;
+}
+.ims .trade-in-item small {
+  margin-top: 1px;
+}
+
+.ims .trade-photo-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(10 31 59 / .55);
+  backdrop-filter: blur(3px);
+}
+.ims .trade-photo-card {
+  width: min(96vw, 560px);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 18px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  display: grid;
+  gap: 12px;
+}
+.ims .trade-photo-card .line {
+  justify-content: space-between;
+}
+.ims .trade-photo-card h3 {
+  margin: 0;
+}
+.ims .trade-photo-card img {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: var(--r-sm);
+  background: #161525;
+}
+
+@media(max-width:860px){.ims nav button{font-size:12px;gap:4px;padding-inline:2px}}
+@media(max-width:520px){
+  .ims .titlebar{flex-wrap:wrap}
+  .ims .titlebar button{font-size:12px;padding:6px 9px}
+  .ims .titlebar .status{font-size:11px}
+  .ims .titlebar button svg{display:none}
+  .ims .fields label {min-width:0}
+  .ims .fields select{width:100%}
+  .ims .payment-modes{grid-template-columns:1fr}
+}

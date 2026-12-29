@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { ShopProvider } from './store/shop.jsx';
 import StoreLayout from './store/StoreLayout.jsx';
 import Home from './store/Home.jsx';
@@ -12,6 +12,8 @@ import Account from './store/Account.jsx';
 import { About, Contact, ShippingReturns, Terms, Privacy, NotFound } from './store/InfoPages.jsx';
 import AdminApp from './admin/AdminApp.jsx';
 
+const InventoryApp = lazy(() => import('./inventory/InventoryApp.jsx'));
+
 function ScrollTop() {
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
@@ -23,6 +25,7 @@ export default function App() {
     <ShopProvider>
       <ScrollTop />
       <Routes>
+        <Route path="/inventory" element={<Suspense fallback={null}><InventoryApp /></Suspense>} />
         <Route path="/admin/*" element={<AdminApp />} />
         <Route element={<StoreLayout />}>
           <Route index element={<Home />} />

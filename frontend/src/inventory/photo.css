@@ -1,0 +1,110 @@
+.ims .trade-photo {
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+}
+
+.ims .trade-photo legend {
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy-deep);
+}
+
+.ims .trade-photo-prompt {
+  margin: 0 0 10px !important;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.ims .trade-photo img,
+.ims .trade-photo video {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  margin-bottom: 10px;
+  border-radius: var(--r-sm);
+  background: #161525;
+  object-fit: contain;
+}
+
+.ims .trade-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ims .trade-photo-actions button,
+.ims .trade-photo-actions .trade-photo-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 12px;
+  min-height: 38px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--navy);
+  font: 500 13px/1.4 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ims .trade-photo-actions button:hover:not(:disabled),
+.ims .trade-photo-actions .trade-photo-btn:hover:not(.is-disabled) {
+  background: var(--paper-2);
+  border-color: var(--navy);
+}
+
+.ims .trade-photo-actions button.trade-photo-primary,
+.ims .trade-photo-actions .trade-photo-btn.trade-photo-primary {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--cream);
+}
+
+.ims .trade-photo-actions button.trade-photo-primary:hover:not(:disabled),
+.ims .trade-photo-actions .trade-photo-btn.trade-photo-primary:hover:not(.is-disabled) {
+  background: var(--navy-deep);
+  border-color: var(--navy-deep);
+}
+
+.ims .trade-photo-actions button:disabled,
+.ims .trade-photo-actions .trade-photo-btn.is-disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ims .trade-photo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ims .trade-photo-btn:has(.trade-photo-input:focus-visible) {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+.ims .trade-photo-saved {
+  color: var(--green) !important;
+  font-weight: 500;
+}
+
+.ims .trade-photo p {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--quiet);
+}

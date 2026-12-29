@@ -1,0 +1,9 @@
+{
+  "name": "daybreak-workspace",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm --prefix frontend ci",
+    "dev": "npm --prefix frontend run dev -- --open /inventory",
+    "build": "npm --prefix frontend run build"
+  }
+}

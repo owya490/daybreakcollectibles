@@ -1,0 +1,591 @@
+/* Daybreak's storefront tokens live in styles/base.css. */
+.ims {
+  --accent: var(--navy);
+  --border: var(--line);
+  --quiet: #536277;
+  --surface: #fcfaf4;
+  min-height: 100vh;
+  background: var(--paper);
+  color: var(--navy-deep);
+  font: 14px/1.5 var(--sans);
+}
+.ims header {
+  border-top: 5px solid var(--navy-deep);
+  border-bottom: 1px solid var(--line-2);
+}
+.ims .top {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 86px;
+  gap: 16px;
+}
+.ims .ims-house,
+.ims .actions,
+.ims .titlebar,
+.ims nav,
+.ims .filters,
+.ims .row-actions,
+.ims .metrics > div,
+.ims .line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ims .ims-house {
+  font-size: 10px;
+  letter-spacing: var(--track);
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.ims .ims-house img {
+  width: 40px;
+  height: 40px;
+}
+.ims .actions {
+  justify-content: flex-end;
+}
+.ims .identity img {
+  max-width: 32vw;
+  object-fit: contain;
+}
+.ims button,
+.ims input:not([type='checkbox']),
+.ims select,
+.ims textarea,
+.ims .ims-tool-upload {
+  font: 400 13px/1.45 var(--sans);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  min-height: 38px;
+  padding: 8px 12px;
+  min-width: 0;
+}
+.ims button,
+.ims .ims-tool-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: transparent;
+  color: var(--navy);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background .2s, color .2s, border-color .2s;
+}
+.ims button:hover,
+.ims .ims-tool-upload:hover {
+  background: var(--paper-2);
+  border-color: var(--navy);
+}
+.ims button:disabled {
+  opacity: .48;
+  cursor: default;
+}
+.ims .primary,
+.ims .actions > button,
+.ims .titlebar > button {
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  font-size: 11px;
+  padding-inline: 16px;
+}
+.ims .primary {
+  color: var(--cream);
+  background: var(--navy);
+  border-color: var(--navy);
+  min-height: 42px;
+}
+.ims .primary:hover {
+  background: var(--navy-deep);
+  border-color: var(--navy-deep);
+}
+.ims :focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+.ims input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  vertical-align: middle;
+}
+.ims label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ims nav {
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+  justify-content: safe center;
+  gap: clamp(14px, 2.2vw, 38px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+.ims nav button {
+  flex-shrink: 0;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 14px 2px;
+  color: var(--ink-2);
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  font-size: 11px;
+}
+.ims nav button:hover {
+  background: transparent;
+  color: var(--navy-deep);
+}
+.ims nav button[aria-current] {
+  color: var(--navy-deep);
+  border-color: var(--red);
+}
+.ims nav button[aria-current] svg {
+  color: var(--red);
+}
+.ims main.wrap {
+  padding: clamp(24px, 3vw, 42px) 0 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.ims h1,
+.ims h2,
+.ims h3 {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: .005em;
+}
+.ims h1 {
+  font-size: clamp(32px, 3.6vw, 46px);
+}
+.ims h2,
+.ims .ims-tools h2,
+.ims .scan-heading h2 {
+  font-size: clamp(21px, 2vw, 26px);
+}
+.ims h3 {
+  font-size: 19px;
+}
+.ims p {
+  color: var(--ink-2);
+}
+.ims .titlebar {
+  gap: 16px;
+}
+.ims .titlebar > button:first-of-type {
+  margin-left: auto;
+}
+.ims .titlebar > button {
+  min-height: 42px;
+}
+.ims .status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--quiet);
+}
+.ims .status:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+/* Use the storefront's cloud artwork as a single strip behind the totals. */
+.ims .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--navy);
+  color: var(--cream);
+  position: relative;
+  isolation: isolate;
+  padding: 21px 0;
+}
+.ims .metrics::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('../assets/brand/cloud-band.png') center 75% / cover no-repeat;
+  opacity: .1;
+  pointer-events: none;
+  z-index: -1;
+}
+.ims .metrics > div {
+  padding-inline: clamp(14px, 2.2vw, 34px);
+  gap: 15px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .18em;
+}
+.ims .metrics > div + div {
+  border-left: 1px solid rgb(242 232 206 / .25);
+}
+.ims .metrics span {
+  display: flex;
+  opacity: .85;
+}
+.ims .metrics strong {
+  display: block;
+  font: 400 clamp(23px, 2vw, 30px)/1.3 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+  margin-top: 4px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.ims .positive {
+  color: var(--green);
+}
+.ims .panel,
+.ims dialog {
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.ims .panel {
+  padding: clamp(16px, 2vw, 26px);
+  min-width: 0;
+}
+.ims .stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.ims .fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+.ims .fields > * {
+  min-width: 0;
+}
+.ims .panel.stock {
+  padding: 0;
+  overflow: hidden;
+}
+.ims .filters {
+  padding: 16px;
+  flex-wrap: wrap;
+}
+.ims .searchbox {
+  position: relative;
+  flex: auto;
+  max-width: 430px;
+  min-width: 180px;
+}
+.ims .searchbox svg {
+  position: absolute;
+  top: 11px;
+  left: 12px;
+  color: var(--quiet);
+}
+.ims .searchbox input[type='search'] {
+  padding-left: 38px;
+  width: 100%;
+}
+.ims .filters small {
+  margin-left: auto;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.ims .scroll {
+  overflow: auto;
+  scrollbar-color: var(--line-2) transparent;
+}
+.ims table {
+  border-collapse: collapse;
+  white-space: nowrap;
+  width: 100%;
+  font-size: 13px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.ims th,
+.ims td {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+}
+.ims th {
+  background: var(--paper-2);
+  font-weight: 500;
+  color: var(--ink-2);
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.ims td small {
+  display: block;
+  color: var(--quiet);
+  margin-top: 3px;
+}
+.ims tr:hover td {
+  background: var(--paper);
+}
+.ims .blank {
+  text-align: center;
+  border-top: 1px solid var(--border);
+  padding: 58px 12px 68px;
+}
+.ims .blank h2 {
+  margin: 16px 0 6px;
+}
+.ims .blank p {
+  margin-bottom: 18px;
+}
+.ims .blank > svg {
+  display: block;
+  margin: auto;
+}
+.ims .category {
+  background: var(--paper-2);
+  color: var(--navy);
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+}
+.ims .blank svg circle { fill: var(--paper-2); }
+.ims .blank svg g { stroke: var(--navy); }
+.ims .blank svg g > rect { fill: var(--cream-200); }
+.ims .blank svg g g > rect:first-child { fill: var(--surface); }
+.ims .blank svg path[fill] { fill: var(--red); stroke: var(--red); }
+.ims .row-actions button,
+.ims button.dismiss,
+.ims .rowlink {
+  min-height: 28px;
+  padding: 4px;
+  border: none;
+  background: transparent;
+}
+.ims .row-actions button:hover,
+.ims .dismiss:hover {
+  background: var(--paper-2);
+}
+.ims .row-actions {
+  gap: 5px;
+}
+.ims .danger,
+.ims [role='alert'] {
+  color: var(--red);
+}
+.ims dialog {
+  width: min(96%, 620px);
+  max-height: 92vh;
+  overflow: auto;
+  color: inherit;
+  padding: 26px;
+  box-shadow: var(--shadow-lg);
+}
+.ims dialog::backdrop {
+  background: rgb(10 31 59 / .42);
+  backdrop-filter: blur(3px);
+}
+.ims button.dismiss {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+}
+.ims .line {
+  flex-wrap: wrap;
+}
+.ims .line input {
+  flex: 1;
+  width: 100px;
+}
+.ims footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+/* Keep tool panels on the same palette without affecting printable labels. */
+.ims button[aria-pressed='true'],
+.ims .scan-modes button[aria-pressed='true'] {
+  color: var(--cream);
+  background: var(--navy);
+  border-color: var(--navy);
+}
+.ims .scan-secondary,
+.ims .scan-modes button {
+  color: var(--navy);
+  background: transparent;
+  border-color: var(--line-2);
+  border-radius: var(--r-sm);
+  font: 500 13px var(--sans);
+}
+.ims .scan-camera,
+.ims .transfer-dialog fieldset {
+  border-radius: var(--r-sm);
+}
+.ims .ims-tool-list li {
+  border-color: var(--line);
+}
+.ims .ims-tool-list small,
+.ims .scan-empty,
+.ims .scan-stock {
+  color: var(--quiet);
+}
+.ims .ims-tool-summary div {
+  background: var(--paper-2);
+  color: var(--navy-deep);
+  border-radius: var(--r-sm);
+}
+.ims .ims-tool-summary div:last-child {
+  background: var(--navy);
+  color: var(--cream);
+}
+.ims .ims-tool-summary dd {
+  font: 400 21px/1.3 var(--serif);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ims .ims-tool-actions:has(.ims-tool-file:focus-visible) .ims-tool-upload {
+  outline-color: var(--navy);
+}
+@media (max-width: 1040px) {
+  .ims .ims-house span,
+  .ims .metrics span,
+  .ims .filters small { display: none; }
+  .ims .actions > button { padding-inline: 10px; }
+  .ims nav button { font-size: 10px; letter-spacing: .1em; }
+  .ims nav { gap: 14px; }
+  .ims .metrics > div { font-size: 9px; letter-spacing: .12em; }
+  .ims .filters select { max-width: 165px; }
+}
+@media (max-width: 860px) {
+  .ims nav button svg { display: none; }
+  .ims nav { justify-content: space-between; }
+  .ims .actions { gap: 6px; }
+  .ims .actions > button { font-size: 10px; letter-spacing: .08em; }
+  .ims .top { min-height: 74px; }
+}
+@media (max-width: 720px) {
+  .ims .metrics { grid-template-columns: 1fr 1fr; padding: 0; }
+  .ims .metrics > div { padding: 12px 16px; }
+  .ims .metrics > div:nth-child(3) { border-left: 0; }
+  .ims .metrics > div:nth-child(n+3) { border-top: 1px solid rgb(242 232 206 / .25); }
+  .ims .top { grid-template-columns: auto 1fr; gap: 10px; }
+  .ims .identity img { max-width: 42vw; }
+  .ims .ims-house { display: none; }
+  .ims main.wrap { padding-top: 20px; gap: 16px; }
+  .ims .filters .searchbox { max-width: none; flex-basis: 100%; }
+  .ims .filters select { flex: 1; max-width: none; }
+  .ims .titlebar { gap: 10px; flex-wrap: wrap; }
+  .ims .blank { padding: 35px 14px; }
+  .ims .fields { gap: 12px; }
+  .ims dialog { padding: 16px; }
+  .ims .actions > button { padding: 6px 8px; }
+  .ims .actions > button svg { display: none; }
+  .ims .primary,
+  .ims .titlebar > button { font-size: 10px; padding-inline: 12px; }
+}
+.ims .status[data-state='error']:before {
+  background: var(--red);
+}
+.ims .status[data-state='pending']:before {
+  background: var(--amber);
+}
+.ims .cost-pending-banner {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: #fdf0db;
+  color: #7c4a08;
+  font-size: 13px;
+}
+.ims .allocate-btn {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.ims .pending-filter-btn {
+  border-color: #d9a04e;
+  background: #fdf0db;
+  color: #7c4a08;
+}
+.ims .pending-filter-btn[aria-pressed='true'] {
+  background: #8f5609;
+  border-color: #8f5609;
+  color: #fff;
+}
+.ims .trade-ref-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--paper);
+  font-size: 13px;
+}
+.ims .trade-ref-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.ims .trade-ref-card p {
+  margin: 0;
+}
+.ims .trade-ref-card img {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: var(--r-sm);
+  background: #161525;
+}
+.ims .actions [role='status'] {
+  position: absolute;
+  right: 3%;
+  top: 62px;
+  max-width: min(420px, 94vw);
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: var(--r-sm);
+  z-index: 2;
+  box-shadow: var(--shadow-lg);
+}
+.ims .scan-prices dd {
+  margin: 0;
+}
+.ims summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.ims details[open] summary {
+  margin-bottom: 12px;
+}
+.ims .fields input {
+  width: 100%;
+}
+.ims .ims-tool-fields input {
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .ims .ims-tool-list li {
+    flex-wrap: wrap;
+  }
+  .ims .titlebar h1 { font-size: 28px; }
+  .ims .titlebar { gap: 7px; }
+  .ims .titlebar > button { padding-inline: 9px; }
+  .ims .titlebar > button svg { display: none; }
+  .ims .metrics strong {
+    font-size: 21px;
+  }
+}
+@media (max-width: 380px) {
+  .ims .titlebar:has(button) {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    row-gap: 3px;
+  }
+  .ims .titlebar:has(button) .status { grid-row: 2; }
+  .ims .titlebar > button { grid-row: 1 / 3; }
+  .ims .actions > button { letter-spacing: .03em; padding-inline: 5px; }
+}

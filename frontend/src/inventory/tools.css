@@ -1,0 +1,89 @@
+.ims .ims-tools {
+  display: grid;
+  gap: 18px;
+}
+.ims .ims-tools h2 {
+  margin: 0 0 16px;
+  font-size: 1.1rem;
+}
+.ims .ims-tool-heading h2 {
+  margin: 0;
+}
+.ims .ims-tool-fields,
+.ims .ims-tool-actions,
+.ims .ims-tool-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.ims .ims-tool-fields {
+  align-items: end;
+}
+.ims .ims-tool-fields label {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 130px;
+}
+.ims .ims-tool-heading {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.ims .ims-tool-list {
+  padding: 0;
+  margin: 14px 0 0;
+  list-style: none;
+}
+.ims .ims-tool-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #e9e8ef;
+}
+.ims .ims-tool-list small {
+  display: block;
+  color: #626675;
+  margin-top: 3px;
+}
+.ims .ims-tool-qty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ims .ims-tool-qty input {
+  width: 74px;
+}
+.ims .ims-tool-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ims .ims-tool-summary div {
+  flex: 1 1 130px;
+  background: #f4f3fa;
+  border-radius: 8px;
+  padding: 12px;
+}
+.ims .ims-tool-summary dd {
+  margin: 6px 0 0;
+  font-weight: 700;
+}
+
+.ims .ims-label-list{max-height:300px;overflow:auto}
+.ims .ims-label-preview{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));margin:16px 0}
+.ims .ims-label-card{display:grid;align-content:start;gap:12px}
+.ims .ims-label-card img{display:block;width:100%;height:auto;max-width:410px;background:#fff;border:1px solid #dedbd5;image-rendering:crisp-edges;image-rendering:pixelated}
+.ims .ims-label-card small{color:var(--quiet)}
+.ims .ims-label-card .line button{padding:7px 9px;min-height:36px;font-size:11px;letter-spacing:.04em}
+.ims .ims-print-grid{display:flex;flex-wrap:wrap}
+.ims .ims-print-label{display:block;flex:none;width:var(--ims-label-width);height:var(--ims-label-height);break-inside:avoid;image-rendering:pixelated}
+.ims.ims-print-root { display: none; }
+@media print {
+  body:has(> .ims-print-root) { margin: 0; }
+  body:has(> .ims-print-root) > :not(.ims-print-root) { display: none !important; }
+  .ims.ims-print-root { display: block; min-height:0; color: #000; background: #fff; }
+  .ims .ims-print-single .ims-print-label { border: 0; }
+  .ims .ims-print-single .ims-print-label:not(:last-child) { break-after: page; }
+}

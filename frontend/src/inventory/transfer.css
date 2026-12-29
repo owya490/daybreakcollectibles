@@ -1,0 +1,28 @@
+.ims .transfer-dialog h2 {
+  margin-top: 0;
+}
+.ims .transfer-filename {
+  display: grid;
+  gap: 6px;
+}
+.ims .transfer-dialog fieldset {
+  margin: 16px 0;
+  padding: 10px;
+  border: 1px solid var(--border, #e4e3ec);
+  border-radius: 8px;
+}
+.ims .transfer-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.ims .transfer-columns label,
+.ims .transfer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ims .transfer-actions {
+  flex-wrap: wrap;
+}
