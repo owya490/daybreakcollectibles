@@ -8,6 +8,20 @@ const jpegPrefix = 'data:image/jpeg;base64,';
 const maxPhotoBytes = 2 * 1024 * 1024;
 const defaultCategories = ['Pokémon', 'Supplies', 'Other'];
 
+const detailColumns = {
+  set: 'set_name',
+  number: 'card_number',
+  rarity: 'rarity',
+  variant: 'variant',
+  grader: 'grader',
+  grade: 'grade',
+  cert: 'cert',
+  condition: 'condition',
+  acquired: 'acquired_on',
+  notes: 'notes',
+  sourceKey: 'source_key',
+};
+
 function mapItemFromDb(row) {
   return {
     id: row.id,
@@ -19,9 +33,12 @@ function mapItemFromDb(row) {
     market: Number(row.market_price),
     price: Number(row.price),
     tradeSaleId: row.trade_sale_id ?? null,
+    version: row.version,
+    details: Object.fromEntries(Object.entries(detailColumns).map(([key, column]) => [key, row[column] ?? ''])),
   };
 }
 
+// One request must send the same columns for every row, so new items get the defaults.
 function mapItemToDb(item, { includeCost = true } = {}) {
   const id = item.id && uuidPattern.test(item.id) ? item.id : crypto.randomUUID();
   const sku = String(item.sku ?? '').trim() || `DB-${id.slice(0, 8).toUpperCase()}`;
@@ -33,7 +50,11 @@ function mapItemToDb(item, { includeCost = true } = {}) {
     qty: Number(item.qty ?? 0),
     market_price: Number(item.market ?? 0),
     price: Number(item.price ?? 0),
+    version: item.version ?? 1,
   };
+  for (const [key, column] of Object.entries(detailColumns)) {
+    row[column] = key === 'acquired' ? item.details?.acquired || null : String(item.details?.[key] ?? '').trim();
+  }
   if (includeCost) {
     row.cost = item.cost == null || item.cost === '' ? null : Number(item.cost);
   }
@@ -136,7 +157,13 @@ async function readJsonBody(req, maxBytes = 4_000_000) {
 
 function formatSupabaseError(status, payload) {
   if (payload?.code === '23505') {
+    if (payload.message?.includes('items_cert_key')) {
+      return { status: 409, message: 'That cert number is already on another slab.' };
+    }
     return { status: 409, message: 'This SKU already exists. Edit that item to change its quantity.' };
+  }
+  if (payload?.message?.includes('items_cert_single')) {
+    return { status: 400, message: 'A slab with a cert number is one card. Add the others as separate items.' };
   }
   const msg = payload?.message || payload?.error || 'Supabase request failed.';
   return { status: status >= 400 && status < 500 ? status : 502, message: msg };
@@ -178,10 +205,20 @@ export function inventoryServer(mode) {
     return payload;
   }
 
+  // Supabase returns at most 1000 rows at a time.
+  async function restAll(path, headers) {
+    const rows = [];
+    for (;;) {
+      const page = await restJson(`${path}&limit=1000&offset=${rows.length}`, { headers });
+      rows.push(...page);
+      if (page.length < 1000) return rows;
+    }
+  }
+
   async function fetchItemsAndSales(headers) {
     const [itemRows, saleRows] = await Promise.all([
-      restJson('/rest/v1/items?select=*&order=created_at.asc,id.asc', { headers }),
-      restJson('/rest/v1/sales?select=*&order=sale_date.desc,created_at.desc', { headers }),
+      restAll('/rest/v1/items?select=*&order=created_at.asc,id.asc', headers),
+      restAll('/rest/v1/sales?select=*&order=sale_date.desc,created_at.desc,id.asc', headers),
     ]);
     const items = itemRows.map(mapItemFromDb);
     const sales = attachIncomingToSales(saleRows, items);

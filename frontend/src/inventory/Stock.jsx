@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import Icon from '../components/Icon';
+import { needsCert } from './collectr';
 import { money, pricing, targetPrice, priceScenarios } from './pricing';
 import { fetchTradePhoto } from './workspace';
 import { needsDetails } from './saleMath';
 
+const detailLabels = {
+  set: 'Set', number: 'Card number', condition: 'Condition', grader: 'Graded by', grade: 'Grade', cert: 'Cert number', notes: 'Private notes',
+};
 const prices = { cost: 'Buy cost', market: 'Market', price: 'Price' };
 const categories = (items) => [...new Set(items.map((i) => i.category))].sort();
 const profit = (i, fees) => (i.cost == null ? null : pricing(i, fees).net(i.price || i.market));
@@ -28,6 +32,8 @@ export function Stock({ items, edit, deleteItems, fees, sell, bulk }) {
   const [page, flip] = useState(0);
   const [selected, select] = useState([]);
   const [pendingOnly, setPendingOnly] = useState(false);
+  const [certOnly, setCertOnly] = useState(false);
+  const certCount = items.filter(needsCert).length;
   const pendingCount = items.filter((i) => i.cost == null).length;
   const compare = {
     name: (a, b) => a.name.localeCompare(b.name),
@@ -42,8 +48,9 @@ export function Stock({ items, edit, deleteItems, fees, sell, bulk }) {
   const filtered = items.filter(
     (i) =>
       (!pendingOnly || i.cost == null) &&
+      (!certOnly || needsCert(i)) &&
       (!cat || i.category === cat) &&
-      (i.name + ' ' + i.sku).toLowerCase().includes(q.toLowerCase().trim()),
+      [i.name, i.sku, i.details?.set, i.details?.cert].join(' ').toLowerCase().includes(q.toLowerCase().trim()),
   );
   if (order === 'latest') filtered.reverse();
   else filtered.sort(compare[order] || ((a, b) => b[order] - a[order]));
@@ -82,7 +89,7 @@ export function Stock({ items, edit, deleteItems, fees, sell, bulk }) {
           <Icon name="search" size={17} />
           <input
             type="search"
-            placeholder="Search name or SKU…"
+            placeholder="Search name, set, SKU or cert…"
             value={q}
             onChange={(e) => change(query, e.target.value)}
           />
@@ -108,6 +115,16 @@ export function Stock({ items, edit, deleteItems, fees, sell, bulk }) {
             onClick={() => change(setPendingOnly, !pendingOnly)}
           >
             To finish ({pendingCount})
+          </button>
+        )}
+        {certCount > 0 && (
+          <button
+            type="button"
+            className="pending-filter-btn"
+            aria-pressed={certOnly}
+            onClick={() => change(setCertOnly, !certOnly)}
+          >
+            Needs cert ({certCount})
           </button>
         )}
         <small>
@@ -164,7 +181,7 @@ export function Stock({ items, edit, deleteItems, fees, sell, bulk }) {
                         {item.name}
                       </button>
                       <small>
-                        {item.sku}
+                        {[item.sku, item.details?.set, item.details?.cert && `Cert ${item.details.cert}`].filter(Boolean).join(' · ')}
                         {item.tradeSaleId && <span className="trade-tag">Trade-in</span>}
                       </small>
                     </td>
@@ -246,6 +263,7 @@ export function Stock({ items, edit, deleteItems, fees, sell, bulk }) {
                 change(query, '');
                 filter('');
                 setPendingOnly(false);
+                setCertOnly(false);
               }}
             >
               Clear filters
@@ -309,10 +327,17 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
       return setError('Enter an allocated buy cost or keep cost pending.');
     for (const k of ['qty', ...Object.keys(prices)]) row[k] = Number(row[k]);
     if (keepPending) row.cost = null;
+    const details = { ...item.details };
+    for (const key of Object.keys(detailLabels)) {
+      details[key] = row[key].trim();
+      delete row[key];
+    }
+    details.grader = details.grader.toUpperCase();
     const next = {
       ...item,
       ...row,
       id: item.id ?? crypto.randomUUID(),
+      details,
     };
     try {
       if (item.id != null && (isPending || item.tradeSaleId) && !keepPending) {
@@ -409,6 +434,17 @@ export function Editor({ item, items, sales = [], shows = [], saveItem, allocate
           Keep cost pending (allocate later)
         </label>
       )}
+      <details open={needsCert(item)}>
+        <summary>Card details{needsCert(item) ? ' · cert number needed' : ''}</summary>
+        <div className="fields">
+          {Object.entries(detailLabels).map(([key, label]) => (
+            <label key={key}>
+              {label}
+              <input name={key} defaultValue={item.details?.[key]} inputMode={key === 'cert' ? 'numeric' : undefined} />
+            </label>
+          ))}
+        </div>
+      </details>
       <details>
         <summary>Calculate price</summary>
         <div className="line">

@@ -13,11 +13,12 @@ The migrations in this folder belong only to the inventory project. Data is stor
 - **Scan** (top of every page) opens the camera full screen and reads QR labels only. Pick Cash (list price, editable), Trade (photo) or Part trade + cash (photo, then the cash amount). Without a live camera, which browsers only allow on HTTPS or localhost, the same buttons open the phone's camera app. Undo is offered after each sale.
 - A trade taken this way saves the photo and adds one card named `Trade-in · <time>` with its cost pending. Find it later under Inventory > To finish.
 - **Add stock** takes a single item or a batch. Batch rows can be filled from CSV or XLSX with Name, SKU, Category, Qty, Cost/Item, Market and Price. A row matching a SKU in stock adds to its quantity and averages the buy cost.
+- **Collectr import**: choose a Collectr export in the same place. Each graded card becomes its own item. Importing a newer export updates costs, market prices and card details, and keeps your sale prices and stock counts. To add cert numbers, put them in a `Cert` column and import the file again (separate several with commas). Nothing is ever deleted by an import.
 - **Card show mode** swaps the Inventory tab for Shows and Labels. Sales and Settings stay. Scans count towards today's show, or the one picked with "Sell at this show" (for that day only).
 - **Sales > Generate report** summarises a period and downloads it as CSV.
 - Record cash sales, trades, and part-trade + cash transactions with optional trade reference photos stored in Supabase Storage. Inventory sales deduct stock immediately on save and restore on void. Traded-in items can be added with pending buy cost (`cost: null`) and allocated later from Inventory.
-- Prices are AUD. Buy cost is entered directly. Selling costs can be flat per item or a percentage of sale price. No Collectr sync or acquisition adjustments are configured.
-- Run `node --test inventory/*.test.mjs` from the repository root on Node 22.
+- Prices are AUD. Buy cost is entered directly. Selling costs can be flat per item or a percentage of sale price. Collectr is imported from a file, not synced.
+- Run `node --test inventory/*.test.mjs` from the repository root on Node 22.18 or later.
 
 ## Reference checks
 

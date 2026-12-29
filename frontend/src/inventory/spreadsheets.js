@@ -32,6 +32,10 @@ export function exportColumns() {
             : null,
       },
     ]),
+    { key: 'set', label: 'Set', get: (item) => item.details?.set },
+    { key: 'cardNumber', label: 'Card number', get: (item) => item.details?.number },
+    { key: 'grade', label: 'Grade', get: (item) => [item.details?.grader, item.details?.grade].filter(Boolean).join(' ') },
+    { key: 'cert', label: 'Cert number', get: (item) => item.details?.cert },
   ];
 }
 

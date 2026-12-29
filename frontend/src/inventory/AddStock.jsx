@@ -5,6 +5,8 @@ import { planBatch } from './batch';
 import { findSku } from './scanner';
 import { money } from './pricing';
 import { readFile, parseRows } from './spreadsheets';
+import { isCollectr, parseCollectr } from './collectr';
+import CollectrImport from './CollectrImport';
 
 const blank = () => ({ key: crypto.randomUUID(), name: '', qty: '1', cost: '', price: '' });
 const typed = (row) => Boolean(row.name.trim() || row.cost || row.price);
@@ -14,6 +16,7 @@ function Batch({ items, upsertItems, categories, close, setGuard }) {
   const [category, setCategory] = useState(categories[0] || 'Pokémon');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [collectr, setCollectr] = useState(null);
   const file = useRef(null);
   const filled = rows.filter(typed);
   const units = filled.reduce((sum, row) => sum + (Number(row.qty) || 0), 0);
@@ -31,7 +34,9 @@ function Batch({ items, upsertItems, categories, close, setGuard }) {
     if (!chosen) return;
     setError('');
     try {
-      const parsed = parseRows(await readFile(chosen));
+      const sheet = await readFile(chosen);
+      if (isCollectr(sheet.headers)) return setCollectr(parseCollectr(sheet));
+      const parsed = parseRows(sheet);
       const text = (value) => (value == null ? '' : String(value));
       setRows((all) => [
         ...all.filter(typed),
@@ -63,6 +68,17 @@ function Batch({ items, upsertItems, categories, close, setGuard }) {
     }
   }
 
+  if (collectr) {
+    return (
+      <CollectrImport
+        rows={collectr}
+        items={items}
+        upsertItems={upsertItems}
+        cancel={() => setCollectr(null)}
+        done={() => { setGuard(''); close(); }}
+      />
+    );
+  }
   return (
     <form className="stack" onSubmit={submit}>
       <div className="line batch-top">
@@ -73,7 +89,7 @@ function Batch({ items, upsertItems, categories, close, setGuard }) {
           </select>
         </label>
         <button type="button" onClick={() => file.current.click()}>
-          <Icon name="upload" size={16} /> Fill from a spreadsheet
+          <Icon name="upload" size={16} /> Fill from a spreadsheet or Collectr export
         </button>
         <input ref={file} type="file" accept=".csv,.xls,.xlsx" hidden onChange={load} />
       </div>
