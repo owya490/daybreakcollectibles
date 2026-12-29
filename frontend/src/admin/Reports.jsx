@@ -69,7 +69,7 @@ export default function Reports() {
         <div className="row wrap"><Seg value={days} onChange={setDays} options={Object.entries(RANGES).map(([value, label]) => ({ value, label }))} />
           <button className="btn secondary" onClick={exportAll}><Icon name="download" size={16} />CSV</button>
           <button className="btn secondary" onClick={() => { setPrinting(true); setTimeout(() => { window.print(); setPrinting(false); }, 300); }}><Icon name="printer" size={16} />PDF</button></div></div>
-      <div className={printing ? 'print-area doc' : ''}>{printing && <h2 className="serif" style={{ color: '#00009E', marginBottom: 12 }}>Daybreak Collectibles · {RANGES[days]} · generated {fmtDate(new Date().toISOString(), true)}</h2>}{content}</div>
+      <div className={printing ? 'print-area doc' : ''}>{printing && <h2 className="serif" style={{ color: '#14161c', marginBottom: 12 }}>Daybreak Collectibles · {RANGES[days]} · generated {fmtDate(new Date().toISOString(), true)}</h2>}{content}</div>
     </>
   );
 }

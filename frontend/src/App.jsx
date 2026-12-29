@@ -11,12 +11,13 @@ import OrderPage from './store/OrderPage.jsx';
 import Account from './store/Account.jsx';
 import { About, Contact, ShippingReturns, Terms, Privacy, NotFound } from './store/InfoPages.jsx';
 import AdminApp from './admin/AdminApp.jsx';
+import { scrollToTop } from './lib/motion.js';
 
 const InventoryApp = lazy(() => import('./inventory/InventoryApp.jsx'));
 
 function ScrollTop() {
   const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => { scrollToTop(); }, [pathname]);
   return null;
 }
 

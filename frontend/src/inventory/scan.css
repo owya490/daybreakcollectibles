@@ -31,13 +31,13 @@
   border-radius: var(--r-sm);
   background: var(--navy);
   color: var(--cream);
-  font: 500 13px/1.4 var(--sans);
+  font: 400 14px/1.4 var(--sans);
   white-space: nowrap;
   cursor: pointer;
 }
 .ims .scan-photo-btn:hover:not(.is-disabled) {
-  background: var(--navy-deep);
-  border-color: var(--navy-deep);
+  background: var(--wine);
+  border-color: var(--wine);
 }
 .ims .scan-photo-btn.is-disabled {
   opacity: 0.55;
@@ -63,17 +63,16 @@
   margin: 0 0 12px;
   padding: 8px 12px;
   border-radius: var(--r-sm);
-  background: #fdf0db;
-  color: #7c4a08;
+  background: var(--amber-100);
+  color: #6d4a12;
   font-size: 12px;
 }
 .ims .scan-secondary,
 .ims .scan-modes button {
-  background: #fff;
-  border: 1px solid #e0dff0;
-  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--line-2);
   padding: 8px 12px;
-  color: #5548bd;
+  color: var(--navy);
   font: inherit;
   cursor: pointer;
 }
@@ -84,9 +83,9 @@
   margin-bottom: 16px;
 }
 .ims .scan-modes button[aria-pressed='true'] {
-  background: #efedfb;
-  border-color: #b9b0ed;
-  font-weight: 600;
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
 }
 .ims .scan-fields,
 .ims .scan-prices {
@@ -100,10 +99,9 @@
 }
 .ims .scan-camera {
   display: block;
-  background: #161525;
+  background: var(--night);
   width: 100%;
   max-height: 240px;
-  border-radius: 8px;
   margin-bottom: 14px;
 }
 .ims .scan-check,
@@ -122,7 +120,7 @@
 }
 .ims .scan-stock,
 .ims .scan-empty {
-  color: #65677a;
+  color: var(--quiet);
 }
 .ims .scan-stock {
   margin: 10px 0 0;

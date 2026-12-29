@@ -4,6 +4,8 @@ import { useDB, listings, unitById, productById, availableQty } from '../data/db
 import { ProductImage, Empty } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import ProductTile from './ProductTile.jsx';
+import Rail from './Rail.jsx';
+import CardArt, { isScan } from './CardArt.jsx';
 import { useShop } from './shop.jsx';
 import { aud, cls, TYPE_LABEL, TYPE_PATH, fmtDate } from '../lib/util.js';
 
@@ -43,8 +45,8 @@ export default function ProductPage() {
 
   const status = sold ? ['red', 'Sold'] : heldElsewhere ? ['amber', "In another client's checkout"] : avail === 1 ? ['', 'One available'] : ['', `${avail} available`];
   return (
-    <div className="wrap">
-      <div className="crumbs" style={{ paddingTop: 30, justifyContent: 'flex-start' }}>
+    <div className="pdp-page">
+      <div className="crumbs wide">
         <Link to="/">Home</Link><span>/</span><Link to={`/${TYPE_PATH[product.type]}`}>{TYPE_LABEL[product.type]}</Link><span>/</span><span>{product.name}</span>
       </div>
       <div className="pdp">
@@ -53,13 +55,13 @@ export default function ProductPage() {
             <div className="pdp-thumbs">{imgs.map((im, i) => <button key={i} className={cls(i === img && 'on')} onClick={() => setImg(i)} aria-label={`Image ${i + 1}`}><ProductImage product={gallery} index={i} compact /></button>)}</div>
           ) : <div />}
           <div className="pdp-stage">
-            <ProductImage product={gallery} index={img} />
-            {product.type !== 'guard' && gallery.images?.[img]?.source && <p className="tiny muted center" style={{ marginTop: 22, letterSpacing: '0.04em' }}>{gallery.images[img].label ? `${gallery.images[img].label} · ` : ''}Image: {gallery.images[img].source}</p>}
+            <CardArt key={img} l={{ ...l, images: gallery.images }} index={img} compact={false} />
+            {product.type !== 'guard' && gallery.images?.[img]?.source && <p className="tiny muted center" style={{ marginTop: 22, letterSpacing: '0.04em' }}>{gallery.images[img].label ? `${gallery.images[img].label} · ` : ''}Card image: {gallery.images[img].source}{product.type === 'slab' && isScan(gallery.images[img]) ? '. Case and label are illustrative.' : ''}</p>}
           </div>
         </div>
 
         <div className="pdp-info">
-          <div className="kicker eyebrow">
+          <div className="kicker label">
             <span>{TYPE_LABEL[product.type]}</span>
             {product.language && <span>{product.language}</span>}
             {product.demo && <span className="badge grey">Sample</span>}
@@ -132,9 +134,9 @@ export default function ProductPage() {
         </div>
       </div>
       {related.length > 0 && (
-        <section className="section">
-          <div className="section-head"><div><div className="eyebrow">You may also consider</div><h2>From the same shelf</h2></div></div>
-          <div className="rail">{related.map((x) => <ProductTile key={x.unitId} l={x} />)}</div>
+        <section className="section wide">
+          <div className="section-head"><h2>From the same shelf</h2></div>
+          <Rail>{related.map((x) => <ProductTile key={x.unitId} l={x} />)}</Rail>
         </section>
       )}
     </div>

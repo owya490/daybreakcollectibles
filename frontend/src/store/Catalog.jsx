@@ -6,7 +6,6 @@ import Icon from '../components/Icon.jsx';
 import ProductTile, { matches, isNew } from './ProductTile.jsx';
 import { useShop } from './shop.jsx';
 import { TYPE_LABEL, cls } from '../lib/util.js';
-import { JP } from './StoreLayout.jsx';
 
 const FACETS = {
   slab: [['pokemon', 'Pokémon'], ['grade', 'PSA grade'], ['language', 'Language'], ['set', 'Set'], ['era', 'Release era'], ['rarity', 'Rarity']],
@@ -18,6 +17,8 @@ const FACETS = {
 const PRICE_PRESETS = [['Under $50', 0, 50], ['$50 to $200', 50, 200], ['$200 to $500', 200, 500], ['$500 to $1,000', 500, 1000], ['$1,000+', 1000, null]];
 const TITLES = { slab: ['PSA Slabs', 'Graded Pokémon cards in PSA holders. Each slab is individually listed with its certification number.'], single: ['Singles', 'Raw cards across Japanese, Korean, Chinese and English prints.'], sealed: ['Sealed Products', 'Booster boxes, Elite Trainer Boxes and bundles.'], guard: ['Extended Art Guards', 'Daybreak Originals. Let the artwork run past the PSA label.'] };
 const MODE_TITLES = { new: ['New Arrivals', 'Added to the case in the last 30 days.'], featured: ['Featured', 'Hand-picked by the Daybreak team.'], sold: ['Recently Sold', 'A record of cards that found new homes. Similar pieces come through often.'], search: ['Search', ''], wishlist: ['Wishlist', 'Saved on this device.'] };
+
+const CATS = [['Everything', '/shop', null], ['PSA Slabs', '/psa-slabs', 'slab'], ['Singles', '/singles', 'single'], ['Sealed', '/sealed', 'sealed'], ['Art Guards', '/extended-art-guards', 'guard']];
 
 const val = (l, key) => (key === 'type' ? TYPE_LABEL[l.type] : key === 'grade' ? (l.grade ? `PSA ${l.grade}` : '') : l[key] ? String(l[key]) : '');
 
@@ -152,16 +153,15 @@ export default function Catalog({ type, mode }) {
   );
 
   return (
-    <div className="wrap" style={{ paddingBottom: 40 }}>
+    <div className="wide" style={{ paddingBottom: 40 }}>
       <div className="cat-head">
         <div className="crumbs"><Link to="/">Home</Link><span>/</span><span>{title}</span></div>
-        {(JP[type] || JP[mode]) && <span className="jp">{JP[type] || JP[mode]}</span>}
         <h1>{mode === 'search' ? (q ? `“${q}”` : 'Search') : title}</h1>
         {(sub || mode === 'search') && <p>{mode === 'search' ? `${results.length} result${results.length === 1 ? '' : 's'} across the collection.` : sub}</p>}
       </div>
       <div className="toolbar">
+        <nav className="cats" aria-label="Categories">{CATS.map(([l, to, t]) => <Link key={to} to={to} className={cls(!mode && t === (type || null) && 'on')}>{l}</Link>)}</nav>
         <button className="tbtn" onClick={() => setOpen(true)}><Icon name="filter" size={15} stroke={1.4} /> Filter{activeChips.length > 0 ? ` (${activeChips.length})` : ''}</button>
-        <span className="sep" />
         <select value={sort} onChange={(e) => setParam('sort', e.target.value === 'newest' ? null : e.target.value)} aria-label="Sort">
           <option value="newest">Recently added</option><option value="price-asc">Price, low to high</option><option value="price-desc">Price, high to low</option>
           {type === 'slab' && <option value="grade">Grade, high to low</option>}<option value="name">Name, A to Z</option>{mode === 'sold' && <option value="sold">Recently sold</option>}

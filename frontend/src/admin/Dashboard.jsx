@@ -33,7 +33,7 @@ export default function Dashboard() {
         <div><h1>Dashboard</h1><p>{new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
         <div className="row wrap">
           <Link to="/admin/inventory/new" className="btn secondary"><Icon name="plus" size={16} />Add stock</Link>
-          <Link to="/admin/show" className="btn danger"><Icon name="bolt" size={16} />Card Show Mode</Link>
+          <Link to="/admin/show" className="btn"><Icon name="bolt" size={16} />Card Show Mode</Link>
         </div>
       </div>
       <div className="kpis">

@@ -10,7 +10,7 @@ const BADGE = { awaiting_payment: 'amber', paid: 'solid', processing: '', shippe
 function Invoice({ o, biz }) {
   return (
     <div className="print-area doc print-only">
-      <div className="row between"><div><h2 className="serif" style={{ color: '#00009E', fontSize: 28 }}>{biz.name}</h2><div className="small">{biz.email}{biz.abn ? ` · ABN ${biz.abn}` : ''}</div></div><div className="right"><b>Tax invoice</b><div>{o.number}</div><div className="small">{fmtDate(o.createdAt)}</div></div></div>
+      <div className="row between"><div><h2 className="serif" style={{ color: '#14161c', fontSize: 28 }}>{biz.name}</h2><div className="small">{biz.email}{biz.abn ? ` · ABN ${biz.abn}` : ''}</div></div><div className="right"><b>Tax invoice</b><div>{o.number}</div><div className="small">{fmtDate(o.createdAt)}</div></div></div>
       <p style={{ marginTop: 16 }}><b>Bill / ship to</b><br />{o.customer.name}<br />{o.customer.line1} {o.customer.line2}<br />{o.customer.suburb} {o.customer.state} {o.customer.postcode}<br />{o.customer.email}</p>
       <table className="t" style={{ marginTop: 12 }}><thead><tr><th>Item</th><th>SKU</th><th className="num">Qty</th><th className="num">Price</th><th className="num">Total</th></tr></thead>
         <tbody>{o.items.map((i) => <tr key={i.unitId}><td>{i.name}</td><td>{i.sku}</td><td className="num">{i.qty}</td><td className="num">{aud(i.price)}</td><td className="num">{aud(i.price * i.qty)}</td></tr>)}</tbody></table>

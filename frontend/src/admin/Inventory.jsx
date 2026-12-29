@@ -132,7 +132,7 @@ export default function Inventory() {
       {importing && <ImportCSV onClose={() => setImporting(false)} />}
       {printing && (
         <div className="print-area doc print-only">
-          <h2 className="serif" style={{ color: '#00009E' }}>Daybreak Collectibles · Inventory report · {fmtDate(new Date().toISOString())}</h2>
+          <h2 className="serif" style={{ color: '#14161c' }}>Daybreak Collectibles · Inventory report · {fmtDate(new Date().toISOString())}</h2>
           <p>{rows.length} records · {totals.qty} units · {aud(totals.ask)} at asking · {aud(totals.cost)} at cost</p>
           <table className="t"><thead><tr><th>SKU</th><th>Item</th><th>Grade/Cond</th><th>Location</th><th className="num">Qty</th><th className="num">Cost</th><th className="num">Asking</th></tr></thead>
             <tbody>{rows.map((r) => <tr key={r.unitId}><td>{r.sku}</td><td>{r.name}<br /><small>{r.set} {r.number}</small></td><td>{r.grade ? `PSA ${r.grade}` : r.condition}</td><td>{locationPath(s, r.locationId)}</td><td className="num">{r.qty}</td><td className="num">{aud(r.cost)}</td><td className="num">{aud(r.ask)}</td></tr>)}</tbody></table>

@@ -40,11 +40,11 @@
   align-items: center;
   gap: 12px;
   padding: 12px 0;
-  border-top: 1px solid #e9e8ef;
+  border-top: 1px solid var(--line);
 }
 .ims .ims-tool-list small {
   display: block;
-  color: #626675;
+  color: var(--quiet);
   margin-top: 3px;
 }
 .ims .ims-tool-qty {
@@ -62,13 +62,12 @@
 }
 .ims .ims-tool-summary div {
   flex: 1 1 130px;
-  background: #f4f3fa;
-  border-radius: 8px;
+  background: var(--paper-2);
   padding: 12px;
 }
 .ims .ims-tool-summary dd {
   margin: 6px 0 0;
-  font-weight: 700;
+  font-weight: 300;
 }
 
 .ims .ims-label-list{max-height:300px;overflow:auto}

@@ -2,3 +2,6 @@
 
 node_modules/
 supabase/.temp/
+
+# Local artwork previews (see frontend/src/store/Home.jsx)
+frontend/public/art/preview-*

@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { ProductImage } from '../components/ui.jsx';
-import Icon from '../components/Icon.jsx';
+import CardArt from './CardArt.jsx';
 import { useShop } from './shop.jsx';
-import { aud, cls, CONDITIONS, LANG_SHORT } from '../lib/util.js';
+import { useReveal } from '../lib/motion.js';
+import { aud, cls, LANG_SHORT, TYPE_LABEL } from '../lib/util.js';
 
 export const isNew = (l, days = 14) => Date.now() - new Date(l.createdAt).getTime() < days * 86400000;
 
@@ -21,29 +21,33 @@ export function matches(l, q) {
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w) || hay.includes(w.replace(/^0+/, '')));
 }
 
+const detail = (l) => {
+  if (l.type === 'slab') return ['Grade', `PSA ${l.grade}`];
+  if (l.type === 'single') return ['Condition', l.condition];
+  if (l.type === 'guard') return ['Finish', l.finishes > 1 ? `${l.finishes} finishes` : l.variant];
+  return ['Condition', l.condition || 'Factory sealed'];
+};
+
 export default function ProductTile({ l }) {
   const shop = useShop();
+  const ref = useReveal();
   const sold = l.status === 'sold' || l.available <= 0;
   const wished = shop.wish.includes(l.unitId);
-  const right = l.type === 'guard' ? (l.finishes > 1 ? `${l.finishes} finishes` : l.variant || '') : l.type === 'slab' ? `PSA ${l.grade}` : l.type === 'single' ? (CONDITIONS.includes(l.condition) ? l.condition : l.condition) : sold ? '' : l.available > 1 ? `${l.available} available` : 'Last one';
+  const [label, value] = detail(l);
+  const name = l.type === 'guard' && l.design ? l.design : l.name;
   return (
-    <Link to={`/item/${l.unitId}`} className={cls('ptile', sold && 'sold')}>
-      <div className="well">
-        <ProductImage product={l} compact />
-        <div className="tl">
-          {sold && <span className="badge">Sold</span>}
-          {!sold && isNew(l) && <span className="badge red">New</span>}
-        </div>
-        <div className={cls('tr', wished && 'on')}>
-          <button className={cls('wish', wished && 'on')} aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'} onClick={(e) => { e.preventDefault(); shop.toggleWish(l.unitId); }}>
-            <Icon name="heart" size={16} stroke={wished ? 0 : 1.4} style={wished ? { fill: 'currentColor' } : undefined} />
-          </button>
-        </div>
-      </div>
+    <Link ref={ref} to={`/item/${l.unitId}`} className={cls('ptile', sold && 'sold')}>
+      <div className="well"><CardArt l={l} /></div>
       <div className="cap">
-        <div className="meta truncate">{metaLine(l) || 'Daybreak'}{l.language && l.type !== 'guard' ? ` · ${LANG_SHORT[l.language] || l.language}` : ''}</div>
-        <div className="nm">{l.type === 'guard' && l.design ? l.design : l.name}</div>
-        <div className="pr"><span className="price">{aud(l.ask)}</span>{right && <span className="cond">{right}</span>}</div>
+        <div className="lot truncate">{TYPE_LABEL[l.type]}{l.language && l.type !== 'guard' ? ` · ${LANG_SHORT[l.language] || l.language}` : ''}</div>
+        <div className="nm truncate" title={name}>{name}</div>
+        <div className="sub truncate">{metaLine(l) || 'Daybreak'}</div>
+        <div className="k">{label}</div>
+        <div className="v soft truncate">{value || 'Not stated'}</div>
+        <div className="k ink">Price</div>
+        <div className="v price">{aud(l.ask)}</div>
+        <div className="state">{sold ? 'Sold' : isNew(l) ? 'New in the case' : l.available > 1 ? `${l.available} available` : 'Available'}</div>
+        <button className="follow" aria-pressed={wished} aria-label={wished ? `Remove ${name} from wishlist` : `Save ${name} to wishlist`} onClick={(e) => { e.preventDefault(); shop.toggleWish(l.unitId); }}>{wished ? 'Saved' : 'Save'}</button>
       </div>
     </Link>
   );

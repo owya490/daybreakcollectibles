@@ -127,7 +127,7 @@ export default function POS({ showMode }) {
   );
 
   if (!showMode) return (<>
-    <div className="page-head"><div><h1>Point of sale</h1><p>Every sale deducts stock instantly across the storefront and inventory.</p></div><Link to="/admin/show" className="btn danger"><Icon name="bolt" size={16} />Open Card Show Mode</Link></div>
+    <div className="page-head"><div><h1>Point of sale</h1><p>Every sale deducts stock instantly across the storefront and inventory.</p></div><Link to="/admin/show" className="btn"><Icon name="bolt" size={16} />Open Card Show Mode</Link></div>
     {body}{receipt && <Receipt tx={receipt} onClose={() => setReceipt(null)} />}
   </>);
   return (
