@@ -24,7 +24,7 @@ The online price is the sale price plus Stripe's domestic card fee, rounded up t
 
 ## Setting it up
 
-The database is ready. On 30 December 2026 every migration in `supabase/migrations`, up to `20261230120000_item_sets`, was applied to the live `daybreak-inventory` project, so do not run them again. Supabase recorded them under different version numbers from the file names. Before anyone uses `supabase db push` on this project, compare the two with `supabase migration list` and fix the history with `supabase migration repair`.
+The database is ready. On 30 December 2026 every migration in `supabase/migrations`, up to `20261230130000_price_on_request`, was applied to the live `daybreak-inventory` project, so do not run them again. Supabase recorded them under different version numbers from the file names. Before anyone uses `supabase db push` on this project, compare the two with `supabase migration list` and fix the history with `supabase migration repair`.
 
 Do the rest in order, in Stripe test mode first.
 
@@ -37,7 +37,7 @@ Do the rest in order, in Stripe test mode first.
    - `checkout.session.expired`
    - `charge.refunded`
 4. Set these Supabase function secrets: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `SITE_URL` (the shop's address, without a trailing slash).
-5. From `inventory/`, deploy the functions: `supabase functions deploy storefront checkout stripe-webhook`.
+5. `storefront` is already deployed. From `inventory/`, deploy the other two: `supabase functions deploy checkout stripe-webhook`.
 6. Check the rates in `online_shipping_rates`, deploy the shop, then open the store under Settings.
 
 `VITE_ONLINE_STORE_URL` points the shop at another project, or `off` turns online cards off.

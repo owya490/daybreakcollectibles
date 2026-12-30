@@ -9,24 +9,22 @@ import { useDB, listings, hasDemoData, addNewsletter } from '../data/db.js';
 import { matches, metaLine } from './ProductTile.jsx';
 import { aud, cls, gradeOf, priceOf } from '../lib/util.js';
 
-export const JP = { slab: '鑑定品', single: 'シングル', sealed: '未開封', guard: 'アートガード', new: '新着', about: '物語', sets: 'セット' };
-
 const NAV = [
-  { to: '/psa-slabs', label: 'PSA Slabs', jp: JP.slab, dd: [
+  { to: '/psa-slabs', label: 'PSA Slabs', dd: [
     { h: 'By grade', links: [['PSA 10', '/psa-slabs?grade=PSA 10'], ['PSA 9', '/psa-slabs?grade=PSA 9'], ['PSA 8 and below', '/psa-slabs?grade=PSA 8']] },
     { h: 'By language', links: [['Japanese', '/psa-slabs?language=Japanese'], ['English', '/psa-slabs?language=English'], ['All slabs', '/psa-slabs']] },
   ], note: 'Graded and individually listed with their certification number.' },
-  { to: '/singles', label: 'Singles', jp: JP.single, dd: [
+  { to: '/singles', label: 'Singles', dd: [
     { h: 'Asian prints', links: [['Japanese', '/singles?language=Japanese'], ['Korean', '/singles?language=Korean'], ['Simplified Chinese', '/singles?language=Chinese (Simplified)'], ['Traditional Chinese', '/singles?language=Chinese (Traditional)']] },
     { h: 'Browse', links: [['English', '/singles?language=English'], ['Alternate Art', '/singles?variant=Alternate Art'], ['Special Art Rare', '/singles?variant=Special Art Rare'], ['Shop by set', '/sets']] },
   ], note: 'Raw cards across every major print language.' },
-  { to: '/sealed', label: 'Sealed', jp: JP.sealed, dd: [
+  { to: '/sealed', label: 'Sealed', dd: [
     { h: 'Product type', links: [['Booster boxes', '/sealed?productType=Booster Box'], ['Elite Trainer Boxes', '/sealed?productType=Elite Trainer Box'], ['Booster bundles', '/sealed?productType=Booster Bundle']] },
     { h: 'Language', links: [['Japanese sealed', '/sealed?language=Japanese'], ['English sealed', '/sealed?language=English']] },
   ], note: 'Factory sealed product, stored and shipped with care.' },
-  { to: '/extended-art-guards', label: 'Art Guards', jp: JP.guard },
-  { to: '/new-arrivals', label: 'New Arrivals', jp: JP.new },
-  { to: '/about', label: 'The House', jp: JP.about },
+  { to: '/extended-art-guards', label: 'Art Guards' },
+  { to: '/new-arrivals', label: 'New Arrivals' },
+  { to: '/about', label: 'The House' },
 ];
 
 function SearchOverlay({ onClose }) {
@@ -184,7 +182,7 @@ export default function StoreLayout() {
       {menu && (
         <Drawer title="Menu" side="left" onClose={() => setMenu(false)}>
           <nav className="m-menu">
-            {NAV.map((n) => <Link key={n.to} to={n.to}>{n.label}<span className="jp small muted">{n.jp}</span></Link>)}
+            {NAV.map((n) => <Link key={n.to} to={n.to}>{n.label}<Icon name="right" size={16} /></Link>)}
             <h5 className="eyebrow">Browse</h5>
             <Link to="/featured">Featured<Icon name="right" size={16} /></Link>
             <Link to="/sets">Shop by set<Icon name="right" size={16} /></Link>
