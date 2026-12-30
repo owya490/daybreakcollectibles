@@ -1,0 +1,11 @@
+.ims .set-form h3 { margin: 0 0 4px; }
+.ims .set-list { list-style: none; margin: 0; padding: 0; }
+.ims .set-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.ims .set-list li + li { border-top: 1px solid var(--line); }
+.ims .set-list li > div:first-child { min-width: 0; }
+.ims .set-list strong { display: block; font-weight: 400; }
+.ims .set-list small { display: block; color: var(--ink-3); }
+.ims .set-list button { flex: none; }
+.ims .set-qty { display: flex; align-items: center; gap: 10px; flex: none; }
+.ims .set-qty button { display: grid; place-items: center; width: 38px; height: 38px; min-height: 38px; padding: 0; }
+.ims .titlebar button + button { margin-left: 0; }

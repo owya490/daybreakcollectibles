@@ -19,7 +19,7 @@ function canShareFiles(files) {
   }
 }
 
-export function LabelPreview({ selected, counts, size, format, dpi, priceText, printing }) {
+export function LabelPreview({ selected, counts, size, format, dpi, priceText, printing, onLabelled }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [w, h] = dimensions(size, dpi);
@@ -31,6 +31,7 @@ export function LabelPreview({ selected, counts, size, format, dpi, priceText, p
       setBusy(true);
       const file = await labelZip(selected, qr ? qrImage : render, qr ? 'qr' : kind);
       download(qr ? 'daybreak-qr-codes.zip' : 'daybreak-labels.zip', file);
+      onLabelled(selected);
       setNotice('One PNG per product saved in the ZIP. Set copies in your thermal printer app.');
     } catch (error) {
       setNotice(error.message || 'Unable to create ZIP archive.');
@@ -45,10 +46,12 @@ export function LabelPreview({ selected, counts, size, format, dpi, priceText, p
       const files = selected.map((item) => pngFile(item, render(item), kind));
       if (canShareFiles(files)) {
         await navigator.share({ files, title: `Daybreak labels (${files.length})` });
+        onLabelled(selected);
         setNotice(`Shared ${files.length} label PNGs.`);
       } else {
         const zip = await labelZip(selected, render, kind);
         download('daybreak-labels.zip', zip);
+        onLabelled(selected);
         setNotice('Direct multi-file sharing is unavailable here — downloaded labels ZIP instead.');
       }
     } catch (error) {
@@ -56,6 +59,7 @@ export function LabelPreview({ selected, counts, size, format, dpi, priceText, p
       try {
         const zip = await labelZip(selected, render, kind);
         download('daybreak-labels.zip', zip);
+        onLabelled(selected);
         setNotice('Sharing unavailable — downloaded labels ZIP instead.');
       } catch (zipError) {
         setNotice(zipError.message || 'Unable to export labels.');
@@ -117,6 +121,7 @@ export function LabelPreview({ selected, counts, size, format, dpi, priceText, p
                 kind={kind}
                 count={counts[item.id]}
                 onNotice={setNotice}
+                onLabelled={() => onLabelled([item])}
               />
             ))}
           </div>
@@ -130,7 +135,7 @@ export function LabelPreview({ selected, counts, size, format, dpi, priceText, p
   );
 }
 
-function Card({ item, format, size, dpi, price, kind, count, onNotice }) {
+function Card({ item, format, size, dpi, price, kind, count, onNotice, onLabelled }) {
   const { id, sku, name } = item;
   const { url, error } = useMemo(
     () => makeLabel({ id, sku, name }, { format, size, dpi, price }),
@@ -146,6 +151,7 @@ function Card({ item, format, size, dpi, price, kind, count, onNotice }) {
     try {
       const qr = pngFile({ id, sku, name }, qrImage({ id, sku, name }), 'qr');
       download(qr.name, qr);
+      onLabelled();
       onNotice(`Saved QR PNG for ${name || sku || id}.`);
     } catch (e) {
       onNotice(e.message || 'Unable to generate QR PNG.');
@@ -157,12 +163,14 @@ function Card({ item, format, size, dpi, price, kind, count, onNotice }) {
     if (canShareFiles([file])) {
       try {
         await navigator.share({ files: [file], title: name || sku || 'Daybreak label' });
+        onLabelled();
         return;
       } catch (e) {
         if (e.name === 'AbortError') return;
       }
     }
     download(file.name, file);
+    onLabelled();
     onNotice('Direct sharing is unavailable in this browser — downloaded the PNG instead.');
   }
 
@@ -189,6 +197,7 @@ function Card({ item, format, size, dpi, price, kind, count, onNotice }) {
             className="primary"
             onClick={() => {
               download(file.name, file);
+              onLabelled();
               onNotice(`Saved label PNG for ${name || sku || id}.`);
             }}
           >

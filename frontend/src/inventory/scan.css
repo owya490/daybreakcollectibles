@@ -1,24 +1,3 @@
-.ims .ims-scan {
-  display: grid;
-  gap: 16px;
-}
-.ims .scan-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.ims .scan-heading h2 {
-  margin: 0;
-  font-size: 18px;
-}
-.ims .scan-camera-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .ims .scan-photo-btn {
   position: relative;
   display: inline-flex;
@@ -31,13 +10,13 @@
   border-radius: var(--r-sm);
   background: var(--navy);
   color: var(--cream);
-  font: 500 13px/1.4 var(--sans);
+  font: 400 14px/1.4 var(--sans);
   white-space: nowrap;
   cursor: pointer;
 }
 .ims .scan-photo-btn:hover:not(.is-disabled) {
-  background: var(--navy-deep);
-  border-color: var(--navy-deep);
+  background: var(--wine);
+  border-color: var(--wine);
 }
 .ims .scan-photo-btn.is-disabled {
   opacity: 0.55;
@@ -59,105 +38,10 @@
   outline: 2px solid var(--navy);
   outline-offset: 2px;
 }
-.ims .scan-http-note {
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border-radius: var(--r-sm);
-  background: #fdf0db;
-  color: #7c4a08;
-  font-size: 12px;
-}
-.ims .scan-secondary,
-.ims .scan-modes button {
-  background: #fff;
-  border: 1px solid #e0dff0;
-  border-radius: 8px;
-  padding: 8px 12px;
-  color: #5548bd;
-  font: inherit;
-  cursor: pointer;
-}
-.ims .scan-modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-.ims .scan-modes button[aria-pressed='true'] {
-  background: #efedfb;
-  border-color: #b9b0ed;
-  font-weight: 600;
-}
-.ims .scan-fields,
-.ims .scan-prices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.ims .scan-prices {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 14px;
-}
 .ims .scan-camera {
   display: block;
-  background: #161525;
+  background: var(--night);
   width: 100%;
   max-height: 240px;
-  border-radius: 8px;
   margin-bottom: 14px;
-}
-.ims .scan-check,
-.ims .scan-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-}
-.ims .scan-check input {
-  width: auto;
-}
-.ims .scan-actions {
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.ims .scan-stock,
-.ims .scan-empty {
-  color: #65677a;
-}
-.ims .scan-stock {
-  margin: 10px 0 0;
-}
-.ims .scan-known-bar {
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--paper);
-}
-.ims .scan-known-bar .scan-stock {
-  margin: 0;
-}
-.ims .scan-sell-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-.ims .scan-known-bar .scan-sell-bar {
-  margin-top: 0;
-}
-.ims .scan-sell-bar button {
-  flex: 1 1 120px;
-}
-@media (max-width: 620px) {
-  .ims .scan-prices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 420px) {
-  .ims .scan-fields {
-    grid-template-columns: 1fr;
-  }
 }

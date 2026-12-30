@@ -8,8 +8,7 @@
 .ims .transfer-dialog fieldset {
   margin: 16px 0;
   padding: 10px;
-  border: 1px solid var(--border, #e4e3ec);
-  border-radius: 8px;
+  border: 1px solid var(--line);
 }
 .ims .transfer-columns {
   display: grid;

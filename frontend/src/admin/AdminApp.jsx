@@ -44,7 +44,7 @@ function RemoteLogin({ onDone }) {
         try { await signInAdmin(email.trim(), pw); onDone(); } catch (err) { toast(err.message, 'err'); } finally { setBusy(false); }
       }}>
         <div className="row" style={{ justifyContent: 'center', flexDirection: 'column', gap: 14 }}><LogoMark size={86} /><Wordmark height={34} /></div>
-        <h1 className="serif center" style={{ fontSize: 28, color: 'var(--navy-deep)', marginTop: 8 }}>Admin sign in</h1>
+        <h1 className="center" style={{ fontSize: 26, letterSpacing: '0.02em', marginTop: 8 }}>Admin sign in</h1>
         <Field label="Email"><input className="input lg" type="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" /></Field>
         <Field label="Password"><input className="input lg" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></Field>
         <button className="btn lg block" disabled={busy || !email || !pw}>{busy ? 'Signing in…' : 'Sign in'}</button>
@@ -74,7 +74,7 @@ function Login({ onDone }) {
         else toast('Incorrect passcode', 'err');
       }}>
         <div className="row" style={{ justifyContent: 'center', flexDirection: 'column', gap: 14 }}><LogoMark size={86} /><Wordmark height={34} /></div>
-        <h1 className="serif center" style={{ fontSize: 28, color: 'var(--navy-deep)', marginTop: 8 }}>{setup ? 'Set up admin access' : 'Admin sign in'}</h1>
+        <h1 className="center" style={{ fontSize: 26, letterSpacing: '0.02em', marginTop: 8 }}>{setup ? 'Set up admin access' : 'Admin sign in'}</h1>
         <p className="small muted">{setup ? 'Create a passcode for this device. You can change it in Settings.' : 'Enter your Daybreak admin passcode.'}</p>
         <Field label="Passcode"><input className="input lg" type="password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={setup ? 'new-password' : 'current-password'} /></Field>
         {setup && <Field label="Confirm passcode"><input className="input lg" type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></Field>}
@@ -106,7 +106,7 @@ export default function AdminApp() {
     <div className={cls('admin', collapsed && 'collapsed', mopen && 'mopen')}>
       {mopen && <div className="scrim" style={{ zIndex: 85 }} onClick={() => setMopen(false)} />}
       <aside className="side" aria-label="Admin navigation">
-        <div className="side-top"><LogoMark size={40} /><Wordmark inverse height={26} /></div>
+        <div className="side-top"><LogoMark size={40} /><Wordmark height={28} /></div>
         <NavLink to="/admin/show" className="show-mode"><Icon name="bolt" size={18} /><span className="lbl">Card Show Mode</span></NavLink>
         {NAV.map((g) => (
           <div className="side-group" key={g.h}>

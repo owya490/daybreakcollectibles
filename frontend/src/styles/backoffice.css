@@ -1,0 +1,69 @@
+/* ==========================================================================
+   Back office tokens: /inventory and /admin wear the storefront's look.
+   Set on the body so dialogs and toasts pick them up too.
+   Printed labels keep their own type (see .ltag in admin.css and labelImage.js).
+   ========================================================================== */
+body:has(:is(.ims, .admin, .login, .showmode)) {
+  --navy: #14161c;
+  --navy-deep: #14161c;
+  --night: #060c17;
+  --wine: #6f2526;
+  --cream: #ffffff;
+  --paper: #ffffff;
+  --paper-2: #f6f6f3;
+  --surface: #ffffff;
+  --bone: #f8f8f5;
+  --charcoal: #14161c;
+  --indigo: #14161c;
+  --indigo-900: #14161c;
+  --indigo-700: #33363f;
+  --indigo-100: #dcdcd8;
+  --indigo-50: #f6f6f3;
+  --cream-200: #e4e4df;
+  --cream-100: #f0f0ec;
+  --cream-50: #ffffff;
+  --ink-2: #4b4e57;
+  --ink-3: #6b6e76;
+  --line: rgba(20, 22, 28, 0.12);
+  --line-2: rgba(20, 22, 28, 0.26);
+  --sans: 'Jost', 'Futura', 'Century Gothic', system-ui, sans-serif;
+  --serif: 'Newsreader', 'Times New Roman', Georgia, serif;
+  --r-sm: 0px;
+  --r: 0px;
+  --r-lg: 0px;
+  --track: 0.06em;
+  --glide: cubic-bezier(0.22, 0.8, 0.2, 1);
+  --shadow-lg: 0 18px 50px rgba(6, 12, 23, 0.16);
+  background: var(--paper);
+  color: var(--navy);
+  font-family: var(--sans);
+}
+:is(.admin, .login, .showmode, .ims) :is(b, strong) { font-weight: 500; }
+
+/* Shared parts, as the storefront draws them */
+:is(.admin, .login, .showmode) .btn { font-weight: 400; font-size: 12px; letter-spacing: 0.06em; transition: background 0.4s var(--glide), color 0.4s var(--glide), border-color 0.4s var(--glide); }
+:is(.admin, .login, .showmode) .btn:not(.secondary):not(.ghost):not(.danger):not(.cream):not(.outline-cream):not(:disabled):hover { background: var(--wine); border-color: var(--wine); }
+:is(.admin, .showmode) :is(.btn.secondary, .btn.ghost):hover { background: var(--paper-2); }
+:is(.admin, .login, .showmode) :is(.field > span, .label) { font-size: 12.5px; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--ink-3); }
+:is(.admin, .showmode) .badge { height: 22px; font-size: 11.5px; font-weight: 400; letter-spacing: 0.01em; text-transform: none; }
+:is(.admin, .showmode) .notice { background: var(--paper-2); }
+:is(.admin, .showmode) .notice.warn { background: var(--amber-100); }
+:is(.admin, .showmode) .notice.danger { background: var(--red-100); }
+:is(.admin, .showmode) .notice.ok { background: var(--green-100); }
+:is(.admin, .showmode) table.t { font-size: 14px; }
+:is(.admin, .showmode) table.t th { font-size: 12.5px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+:is(.admin, .showmode) table.t td { padding-block: 13px; }
+:is(.admin, .showmode) table.t tr.click:hover td { background: var(--bone); }
+:is(.admin, .showmode) table.t tr.sel td { background: var(--paper-2); }
+:is(.admin, .showmode) .table-wrap { border-inline: 0; }
+:is(.admin, .showmode) :is(.modal-head, .drawer-head) h3 { font-family: var(--sans); letter-spacing: 0.01em; }
+:is(.admin, .showmode) .scrim { background: rgba(6, 12, 23, 0.5); }
+.admin .row.wrap, .showmode .row.wrap { width: auto; margin: 0; }
+.admin .page-head > .row { flex: none; max-width: 100%; }
+.filters-bar .select { min-width: 0; max-width: 220px; }
+.filters-bar > div .select { width: 100%; max-width: none; }
+@media (max-width: 600px) {
+  .filters-bar .select { max-width: none; }
+  .admin .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+  .admin .kpi .v { font-size: 25px; }
+}

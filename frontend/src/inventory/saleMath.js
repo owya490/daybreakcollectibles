@@ -150,11 +150,11 @@ export function tradeSummary(sales = []) {
 
 export function salesCSV(sales,shows) {
   const t=totals(sales,shows);
-  const paymentLabel = s => s.payment === 'trade' ? 'Trade' : s.payment === 'mixed' ? 'Cash + Trade' : 'Cash';
+  const paymentLabel = s => s.payment === 'trade' ? 'Trade' : s.payment === 'mixed' ? 'Cash + Trade' : s.payment === 'card' ? 'Card' : 'Cash';
   const tradeLabel = s => (s.incoming || []).map(i => `${i.qty}x ${i.name}${i.cost == null ? ' (cost pending)' : ` ($${i.cost})`}`).join('; ');
   const rows=[
     ['Date','Event','Payment','Product','Barcode','Qty','Sale price','Unit cost','Selling fees','Revenue','Trade in','Inventory'],
-    ...sales.map(s=>[s.date,shows.find(e=>e.id===s.showId)?.name || 'Direct',paymentLabel(s),s.name,s.sku,s.qty,s.price,s.cost,cents(s.qty*s.fee),cents(s.price*s.qty),tradeLabel(s),s.itemId==null?'Custom':'Inventory']),
+    ...sales.map(s=>[s.date,shows.find(e=>e.id===s.showId)?.name || (s.onlineOrderId ? 'Online store' : 'Direct'),paymentLabel(s),s.name,s.sku,s.qty,s.price,s.cost,cents(s.qty*s.fee),cents(s.price*s.qty),tradeLabel(s),s.itemId==null?'Custom':'Inventory']),
     [],['Event','Expense','Amount'],
     ...shows.flatMap(e=>expenses(e).map(r=>[e.name,r.label,r.amount])),
     [],['Revenue',t.revenue],['Cost of goods',t.cost],['Selling fees',t.fees],['Event costs',t.overhead],['Net profit',t.profit == null ? 'Pending allocation' : t.profit]
@@ -163,4 +163,57 @@ export function salesCSV(sales,shows) {
     const safe = typeof v==='string' && /^\s*[=+@-]/.test(v) ? "'"+v : String(v??'');
     return '"'+safe.replaceAll('"','""')+'"';
   }).join(',')).join('\r\n');
+}
+
+// Report periods as inclusive YYYY-MM-DD dates. The financial year is Australian (July to June).
+export function reportRange(period, day) {
+  const [year, month] = day.split('-').map(Number);
+  const date = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+  if (period === 'month') return { from: date(year, month - 1, 1), to: date(year, month, 0) };
+  if (period === 'last-month') return { from: date(year, month - 2, 1), to: date(year, month - 1, 0) };
+  if (period === 'fy') {
+    const start = month >= 7 ? year : year - 1;
+    return { from: `${start}-07-01`, to: `${start + 1}-06-30` };
+  }
+  return { from: '', to: '' };
+}
+
+// Trades taken at a show are saved with only a photo. The card received waits in stock under this
+// name, with its cost pending, until someone fills in the details.
+const unnamed = 'Trade-in · ';
+export const needsDetails = (item) => Boolean(item.tradeSaleId) && item.name.startsWith(unnamed);
+
+export function quickSale({ saleId, incomingId, item, payment, amount = 0, qty = 1, showId = null, fees = [], now = new Date() }) {
+  const price = payment === 'trade' ? 0 : Number(amount);
+  if (!Number.isFinite(price) || price < 0) throw new Error('Enter the amount received.');
+  if (payment !== 'trade' && String(amount).trim() === '') throw new Error('Enter the amount received.');
+  if (!Number.isSafeInteger(qty) || qty < 1 || qty > item.qty) throw new Error(`Only ${item.qty} in stock.`);
+  const sale = {
+    id: saleId,
+    date: now.toLocaleDateString('sv-SE'),
+    showId: showId || null,
+    itemId: item.id,
+    sku: item.sku,
+    name: item.name,
+    cost: item.cost ?? 0,
+    qty,
+    price: cents(price),
+    fee: payment === 'trade' ? 0 : sellingFee(price, fees),
+    payment,
+    photoPath: null,
+  };
+  if (payment === 'cash') return sale;
+  const when = now.toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  sale.incoming = [{
+    id: incomingId,
+    sku: 'TRD-' + incomingId.slice(0, 8).toUpperCase(),
+    name: unnamed + when,
+    category: 'Singles',
+    qty: 1,
+    cost: null,
+    market: 0,
+    price: 0,
+    tradeSaleId: saleId,
+  }];
+  return sale;
 }

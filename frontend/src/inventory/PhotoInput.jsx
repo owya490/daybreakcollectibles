@@ -11,7 +11,7 @@ function isMobileBrowser() {
     Boolean(window.matchMedia?.('(pointer: coarse)').matches);
 }
 
-async function compress(source, width, height) {
+export async function compress(source, width, height) {
   if (!width || !height) throw new Error('The image is empty.');
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', { alpha: false });
@@ -32,6 +32,18 @@ async function compress(source, width, height) {
   }
 
   throw new Error('The image could not be compressed.');
+}
+
+export async function compressFile(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return await compress(image, image.naturalWidth, image.naturalHeight);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 export default function PhotoInput({ value = '', onChange, loading = false }) {
@@ -136,17 +148,7 @@ export default function PhotoInput({ value = '', onChange, loading = false }) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    setPhoto(async () => {
-      const url = URL.createObjectURL(file);
-      try {
-        const image = new Image();
-        image.src = url;
-        await image.decode();
-        return await compress(image, image.naturalWidth, image.naturalHeight);
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    });
+    setPhoto(() => compressFile(file));
   }
 
   function capture() {

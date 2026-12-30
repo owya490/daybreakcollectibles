@@ -12,6 +12,7 @@ import { useSyncExternalStore, useMemo } from 'react';
 import { uid, r2, sum, startOfDay } from '../lib/util.js';
 import { SEED_LOCATIONS, SEED_PRODUCTS, SEED_UNITS, SEED_CUSTOMERS, SEED_SETTINGS, seedTransactions } from './seed.js';
 import { supabase, TABLES, rowId, fetchAll, rpc } from './remote.js';
+import { fetchOnlineStore } from './onlineStore.js';
 
 const KEY = 'daybreak-db-v1';
 const MY_ORDERS_KEY = 'daybreak-my-orders';
@@ -54,7 +55,7 @@ function emptyState() {
   const settings = { ...SEED_SETTINGS, discounts: [], newsletter: [], adminPassHash: null,
     integrations: Object.fromEntries(Object.keys(SEED_SETTINGS.integrations).map((k) => [k, k === 'recognitionProvider' ? 'none' : ''])) };
   return { version: 1, products: [], units: [], locations: [], customers: [], ledger: [], transactions: [], orders: readMyOrders(),
-    audit: [], priceHistory: [], snapshots: [], outbox: [], settings, seededAt: null };
+    audit: [], priceHistory: [], snapshots: [], outbox: [], settings, online: null, seededAt: null };
 }
 function mergeSettings(remote) {
   const base = emptyState().settings;
@@ -218,22 +219,35 @@ function subscribeLive() {
   channel.subscribe();
 }
 
-/** Storefront: fetch published stock and public settings. */
-export async function refreshStore() {
+/** Online units that have gone since the last look are kept, unlisted, so a bag can say so. */
+function withGone(previous, online) {
+  const ids = new Set(online.units.map((u) => u.id));
+  const gone = (previous?.units || []).filter((u) => !ids.has(u.id)).map((u) => ({ ...u, qty: 0, published: false }));
+  const needed = new Set(gone.map((u) => u.productId));
+  return { ...online, units: [...online.units, ...gone], products: [...online.products, ...previous?.products.filter((p) => needed.has(p.id)) || []] };
+}
+
+/** Storefront: fetch published stock and public settings, plus the cards sold from the inventory. */
+export async function refreshStore({ fresh = false } = {}) {
   if (!REMOTE || mode === 'admin') return;
   try {
     let holder = null; try { holder = JSON.parse(localStorage.getItem('daybreak-holder') || 'null'); } catch { /* */ }
-    const snap = await rpc('store_snapshot', { p_holder: holder });
+    const [snap, latest] = await Promise.all([
+      rpc('store_snapshot', { p_holder: holder }),
+      fetchOnlineStore({ fresh }).catch((e) => { console.warn('Daybreak: could not load online cards', e); return null; }),
+    ]);
     if (mode === 'admin') return;
-    const hasRemoteStock = (snap.products?.length || 0) > 0 || (snap.units?.length || 0) > 0;
+    const online = latest ? withGone(state.online, latest) : state.online;
+    const hasRemoteStock = (snap.products?.length || 0) > 0 || (snap.units?.length || 0) > 0 || (online?.units.length || 0) > 0;
     if (hasRemoteStock) {
       usingDemoFallback = false;
-      state = { ...state, products: snap.products || [], units: snap.units || [], settings: mergeSettings(snap.settings) };
+      state = { ...state, online, settings: mergeSettings(snap.settings),
+        products: [...(snap.products || []), ...(online?.products || [])], units: [...(snap.units || []), ...(online?.units || [])] };
     } else if (!usingDemoFallback) {
       usingDemoFallback = true;
       const merged = mergeSettings(snap.settings);
       const settings = { ...merged, discounts: merged.discounts?.length ? merged.discounts : SEED_SETTINGS.discounts };
-      state = { ...state, products: SEED_PRODUCTS, units: SEED_UNITS, locations: SEED_LOCATIONS, settings };
+      state = { ...state, online, products: SEED_PRODUCTS, units: SEED_UNITS, locations: SEED_LOCATIONS, settings };
     }
     remoteStatus = 'ready';
   } catch (e) {
@@ -844,13 +858,13 @@ export function reserve(items, holder, minutes) {
 }
 export function release(holder) {
   if (!live()) return releaseLocal(holder);
-  rpc('release_units', { p_holder: holder }).then(refreshStore).catch(() => {});
+  rpc('release_units', { p_holder: holder }).then(() => refreshStore()).catch(() => {});
 }
 /** Place an online order. On the live shop prices and totals are recalculated by the server. */
 export function createOrder(args) {
   if (!live()) return createOrderLocal(args);
   const body = { items: args.items.map((i) => ({ unitId: i.unitId, qty: i.qty })), customer: args.customer, shippingMethod: args.shippingMethod,
-    discountCode: args.discountCode, payment: { provider: args.payment?.provider === 'stripe' ? 'stripe' : 'bank_transfer' } };
+    discountCode: args.discountCode, payment: { provider: 'bank_transfer' } };
   return rpc('place_order', { p_holder: args.holder, p_order: body }).then((order) => {
     state = { ...state, orders: [order, ...state.orders.filter((o) => o.id !== order.id)] };
     persist(); notify(); refreshStore();

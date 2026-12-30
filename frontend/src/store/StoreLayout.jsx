@@ -1,31 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Wordmark, BRAND } from '../components/Logo.jsx';
+import { BRAND } from '../components/Logo.jsx';
 import Icon from '../components/Icon.jsx';
 import { Drawer, ProductImage, useToast } from '../components/ui.jsx';
 import { useShop } from './shop.jsx';
+import { useHeaderState, useSmoothScroll } from '../lib/motion.js';
 import { useDB, listings, hasDemoData, addNewsletter } from '../data/db.js';
 import { matches, metaLine } from './ProductTile.jsx';
-import { aud } from '../lib/util.js';
-
-export const JP = { slab: '鑑定品', single: 'シングル', sealed: '未開封', guard: 'アートガード', new: '新着', about: '物語', sets: 'セット' };
+import { aud, cls, gradeOf, priceOf } from '../lib/util.js';
 
 const NAV = [
-  { to: '/psa-slabs', label: 'PSA Slabs', jp: JP.slab, dd: [
+  { to: '/psa-slabs', label: 'PSA Slabs', dd: [
     { h: 'By grade', links: [['PSA 10', '/psa-slabs?grade=PSA 10'], ['PSA 9', '/psa-slabs?grade=PSA 9'], ['PSA 8 and below', '/psa-slabs?grade=PSA 8']] },
     { h: 'By language', links: [['Japanese', '/psa-slabs?language=Japanese'], ['English', '/psa-slabs?language=English'], ['All slabs', '/psa-slabs']] },
   ], note: 'Graded and individually listed with their certification number.' },
-  { to: '/singles', label: 'Singles', jp: JP.single, dd: [
+  { to: '/singles', label: 'Singles', dd: [
     { h: 'Asian prints', links: [['Japanese', '/singles?language=Japanese'], ['Korean', '/singles?language=Korean'], ['Simplified Chinese', '/singles?language=Chinese (Simplified)'], ['Traditional Chinese', '/singles?language=Chinese (Traditional)']] },
     { h: 'Browse', links: [['English', '/singles?language=English'], ['Alternate Art', '/singles?variant=Alternate Art'], ['Special Art Rare', '/singles?variant=Special Art Rare'], ['Shop by set', '/sets']] },
   ], note: 'Raw cards across every major print language.' },
-  { to: '/sealed', label: 'Sealed', jp: JP.sealed, dd: [
+  { to: '/sealed', label: 'Sealed', dd: [
     { h: 'Product type', links: [['Booster boxes', '/sealed?productType=Booster Box'], ['Elite Trainer Boxes', '/sealed?productType=Elite Trainer Box'], ['Booster bundles', '/sealed?productType=Booster Bundle']] },
     { h: 'Language', links: [['Japanese sealed', '/sealed?language=Japanese'], ['English sealed', '/sealed?language=English']] },
   ], note: 'Factory sealed product, stored and shipped with care.' },
-  { to: '/extended-art-guards', label: 'Art Guards', jp: JP.guard },
-  { to: '/new-arrivals', label: 'New Arrivals', jp: JP.new },
-  { to: '/about', label: 'The House', jp: JP.about },
+  { to: '/extended-art-guards', label: 'Art Guards' },
+  { to: '/new-arrivals', label: 'New Arrivals' },
+  { to: '/about', label: 'The House' },
 ];
 
 function SearchOverlay({ onClose }) {
@@ -56,8 +55,8 @@ function SearchOverlay({ onClose }) {
         {results.map((l, i) => (
           <a key={l.unitId} href="#" className={'res' + (i === hl ? ' hl' : '')} onClick={(e) => { e.preventDefault(); go(`/item/${l.unitId}`); }}>
             <ProductImage product={l} compact />
-            <div style={{ minWidth: 0 }}><div className="nm truncate">{l.name}{l.grade ? `, PSA ${l.grade}` : ''}</div><div className="eyebrow muted truncate" style={{ marginTop: 2 }}>{metaLine(l)}{l.language ? ` · ${l.language}` : ''}</div></div>
-            <span className="small">{aud(l.ask)}</span>
+            <div style={{ minWidth: 0 }}><div className="nm truncate">{l.name}{l.grade ? `, ${gradeOf(l)}` : ''}</div><div className="eyebrow muted truncate" style={{ marginTop: 2 }}>{metaLine(l)}{l.language ? ` · ${l.language}` : ''}</div></div>
+            <span className="small">{priceOf(l)}</span>
           </a>
         ))}
         {q.trim().length >= 2 && <div style={{ marginTop: 22 }}><a href="#" className="link" onClick={(e) => { e.preventDefault(); go(`/search?q=${encodeURIComponent(q.trim())}`); }}>{results.length ? `All results for “${q}”` : 'No exact matches. Search anyway'} <Icon name="arrow" size={14} /></a></div>}
@@ -87,7 +86,7 @@ function CartDrawer() {
         <div className="cline" key={l.unitId}>
           <Link to={`/item/${l.unitId}`} onClick={() => shop.setCartOpen(false)}><ProductImage product={l.product} compact /></Link>
           <div style={{ minWidth: 0 }}>
-            <div className="nm">{l.product.name}{l.unit.grade ? `, PSA ${l.unit.grade}` : ''}</div>
+            <div className="nm">{l.product.name}{l.unit.grade ? `, ${gradeOf(l.unit)}` : ''}</div>
             <div className="eyebrow muted" style={{ marginTop: 4 }}>{l.product.set}{l.unit.condition && l.product.type !== 'slab' ? ` · ${l.unit.condition}` : ''}</div>
             {l.problem && <div className="err tiny">{l.problem}</div>}
             {l.unit.qty > 1 && !l.problem?.startsWith('Sold') && (
@@ -98,7 +97,7 @@ function CartDrawer() {
             )}
           </div>
           <div className="right">
-            <div>{aud(l.price * l.qty)}</div>
+            <div>{l.price == null ? '' : aud(l.price * l.qty)}</div>
             <button className="btn ghost sm" style={{ padding: 0, marginTop: 4 }} onClick={() => shop.remove(l.unitId)}>Remove</button>
           </div>
         </div>
@@ -114,20 +113,15 @@ function Footer() {
   const handle = (biz.instagram || '').replace(/\/$/, '').split('/').pop() || 'daybreakcollectibles';
   return (
     <footer className="s-footer">
-      <div className="band" style={{ backgroundImage: `url(${BRAND.cloudBand})` }} aria-hidden="true" />
-      <div className="wrap">
-        <div className="f-brand">
-          <img src={BRAND.crest} alt="" style={{ height: 92, width: 'auto' }} />
-          <span className="eyebrow">Buy <span style={{ opacity: 0.6 }}>·</span> Sell <span style={{ opacity: 0.6 }}>·</span> Trade</span>
-          <img className="wm" src={BRAND.wordmarkCream} alt="Daybreak Collectibles" />
-        </div>
+      <div className="wide">
+        <Link to="/" className="f-mark" aria-label="Daybreak Collectibles home"><img src={BRAND.crest} alt="" /><img src={BRAND.wordmarkCream} alt="" /></Link>
         <div className="cols">
           <div><h6>Collection</h6><Link to="/psa-slabs">PSA Slabs</Link><Link to="/singles">Singles</Link><Link to="/sealed">Sealed</Link><Link to="/extended-art-guards">Extended Art Guards</Link><Link to="/new-arrivals">New Arrivals</Link><Link to="/recently-sold">Recently Sold</Link></div>
           <div><h6>Client care</h6><Link to="/contact">Contact</Link><Link to="/shipping-returns">Shipping & Returns</Link></div>
           <div><h6>The house</h6><Link to="/about">Our story</Link><a href={biz.instagram} target="_blank" rel="noreferrer">Instagram @{handle}</a><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/admin">Staff login</Link></div>
           <div>
             <h6>New arrivals, first</h6>
-            <p style={{ fontSize: 14, color: 'rgba(242,232,206,0.8)', maxWidth: 340 }}>Occasional letters when notable pieces arrive. Nothing more.</p>
+            <p style={{ fontSize: 14, opacity: 0.6, maxWidth: 300 }}>Occasional letters when notable pieces arrive. Nothing more.</p>
             <form className="news" onSubmit={(e) => { e.preventDefault(); if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter a valid email', 'err'); Promise.resolve(addNewsletter(email)).catch(() => {}); setEmail(''); toast('Thank you. You are on the list.'); }}>
               <input className="input" type="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Newsletter email" />
               <button className="btn outline-cream sm">Join</button>
@@ -143,29 +137,21 @@ function Footer() {
 export default function StoreLayout() {
   const shop = useShop();
   const demo = useDB(hasDemoData);
+  const notice = useDB((s) => s.online?.notice);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const loc = useLocation();
   useEffect(() => { setMenu(false); setSearch(false); }, [loc.pathname, loc.search]);
+  const home = loc.pathname === '/';
+  const head = useHeaderState(loc.pathname, home);
+  useSmoothScroll();
   return (
-    <div className="store">
+    <div className={cls('store', head.hidden && 'head-away')}>
       <div className="announce">
-        {demo ? <><span className="long">Preview with sample inventory<span className="dot" />Listings shown are demonstration records, not Daybreak stock<span className="dot" /></span><span className="short">Preview · sample inventory<span className="dot" /></span><Link to="/admin/settings">Manage</Link></>
+        {notice ? notice : demo ? <><span className="long">Preview with sample inventory<span className="dot" />Listings shown are demonstration records, not Daybreak stock<span className="dot" /></span><span className="short">Preview · sample inventory<span className="dot" /></span><Link to="/admin/settings">Manage</Link></>
           : <>Buy<span className="dot" />Sell<span className="dot" />Trade<span className="dot" />Sydney card shows & online</>}
       </div>
-      <header className="s-header">
-        <div className="wrap s-header-inner">
-          <div className="left">
-            <button className="icon-btn mobile-only" onClick={() => setMenu(true)} aria-label="Open menu"><Icon name="menu" stroke={1.4} /></button>
-            <button className="icon-btn" onClick={() => setSearch(true)} aria-label="Search"><Icon name="search" stroke={1.4} /></button>
-            <span className="tagline">The house of Daybreak</span>
-          </div>
-          <Link to="/" className="brand-link" aria-label="Daybreak Collectibles home"><Wordmark height={46} /></Link>
-          <div className="s-actions">
-            <Link className="icon-btn" to="/wishlist" aria-label="Wishlist"><Icon name="heart" stroke={1.4} />{shop.wish.length > 0 && <span className="count">{shop.wish.length}</span>}</Link>
-            <button className="icon-btn" onClick={() => shop.setCartOpen(true)} aria-label={`Bag, ${shop.count} items`}><Icon name="bag" stroke={1.4} />{shop.count > 0 && <span className="count">{shop.count}</span>}</button>
-          </div>
-        </div>
+      <header className={cls('s-header', home && 'on-home', head.over && 'over')}>
         <nav className="s-nav" aria-label="Main">
           {NAV.map((n) => (
             <div className="nav-item" key={n.to}>
@@ -173,23 +159,30 @@ export default function StoreLayout() {
               {n.dd && (
                 <div className="dd">
                   <div className="dd-inner">
+                    <div className="dd-feature"><strong>{n.label}</strong><p>{n.note}</p><Link to={n.to} className="more">View all<Icon name="right" size={13} stroke={1.3} /></Link></div>
                     {n.dd.map((g) => <div key={g.h}><h5>{g.h}</h5>{g.links.map(([l, to]) => <Link key={to} to={to}>{l}</Link>)}</div>)}
-                    <div className="dd-feature"><span className="jp">{n.jp}</span><p className="small muted">{n.note}</p><Link to={n.to} className="link" style={{ alignSelf: 'flex-start' }}>View all {n.label} <Icon name="arrow" size={14} /></Link></div>
                   </div>
                 </div>
               )}
             </div>
           ))}
         </nav>
+        <button className="icon-btn mobile-only" onClick={() => setMenu(true)} aria-label="Open menu"><Icon name="menu" stroke={1.2} /></button>
+        <Link to="/" className="brand-link" aria-label="Daybreak Collectibles home"><img className="on-light" src={BRAND.wordmarkNavy} alt="" /><img className="on-dark" src={BRAND.wordmarkCream} alt="" /></Link>
+        <div className="s-actions">
+          <button className="icon-btn" onClick={() => setSearch(true)} aria-label="Search"><Icon name="search" stroke={1.2} /></button>
+          <Link className="icon-btn" to="/wishlist" aria-label="Wishlist"><Icon name="heart" stroke={1.2} />{shop.wish.length > 0 && <span className="count">{shop.wish.length}</span>}</Link>
+          <button className="icon-btn" onClick={() => shop.setCartOpen(true)} aria-label={`Bag, ${shop.count} items`}><Icon name="bag" stroke={1.2} />{shop.count > 0 && <span className="count">{shop.count}</span>}</button>
+        </div>
       </header>
-      <main style={{ flex: 1 }}><Outlet /></main>
+      <main key={loc.pathname} className="page"><Outlet /></main>
       <Footer />
       <CartDrawer />
       {search && <SearchOverlay onClose={() => setSearch(false)} />}
       {menu && (
         <Drawer title="Menu" side="left" onClose={() => setMenu(false)}>
           <nav className="m-menu">
-            {NAV.map((n) => <Link key={n.to} to={n.to}>{n.label}<span className="jp small muted">{n.jp}</span></Link>)}
+            {NAV.map((n) => <Link key={n.to} to={n.to}>{n.label}<Icon name="right" size={16} /></Link>)}
             <h5 className="eyebrow">Browse</h5>
             <Link to="/featured">Featured<Icon name="right" size={16} /></Link>
             <Link to="/sets">Shop by set<Icon name="right" size={16} /></Link>

@@ -5,8 +5,7 @@ import { Drawer, Empty } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import ProductTile, { matches, isNew } from './ProductTile.jsx';
 import { useShop } from './shop.jsx';
-import { TYPE_LABEL, cls } from '../lib/util.js';
-import { JP } from './StoreLayout.jsx';
+import { TYPE_LABEL, byPrice, gradeOf, onRequest, cls } from '../lib/util.js';
 
 const FACETS = {
   slab: [['pokemon', 'Pokémon'], ['grade', 'PSA grade'], ['language', 'Language'], ['set', 'Set'], ['era', 'Release era'], ['rarity', 'Rarity']],
@@ -19,7 +18,9 @@ const PRICE_PRESETS = [['Under $50', 0, 50], ['$50 to $200', 50, 200], ['$200 to
 const TITLES = { slab: ['PSA Slabs', 'Graded Pokémon cards in PSA holders. Each slab is individually listed with its certification number.'], single: ['Singles', 'Raw cards across Japanese, Korean, Chinese and English prints.'], sealed: ['Sealed Products', 'Booster boxes, Elite Trainer Boxes and bundles.'], guard: ['Extended Art Guards', 'Daybreak Originals. Let the artwork run past the PSA label.'] };
 const MODE_TITLES = { new: ['New Arrivals', 'Added to the case in the last 30 days.'], featured: ['Featured', 'Hand-picked by the Daybreak team.'], sold: ['Recently Sold', 'A record of cards that found new homes. Similar pieces come through often.'], search: ['Search', ''], wishlist: ['Wishlist', 'Saved on this device.'] };
 
-const val = (l, key) => (key === 'type' ? TYPE_LABEL[l.type] : key === 'grade' ? (l.grade ? `PSA ${l.grade}` : '') : l[key] ? String(l[key]) : '');
+const CATS = [['Everything', '/shop', null], ['PSA Slabs', '/psa-slabs', 'slab'], ['Singles', '/singles', 'single'], ['Sealed', '/sealed', 'sealed'], ['Art Guards', '/extended-art-guards', 'guard']];
+
+const val = (l, key) => (key === 'type' ? TYPE_LABEL[l.type] : key === 'grade' ? (l.grade ? gradeOf(l) : '') : l[key] ? String(l[key]) : '');
 
 export default function Catalog({ type, mode }) {
   const s = useDB();
@@ -48,7 +49,7 @@ export default function Catalog({ type, mode }) {
 
   const selected = (key) => sp.getAll(key);
   const passAvail = (l) => (availability === 'all' ? true : availability === 'sold' ? l.status === 'sold' || l.available <= 0 : l.status !== 'sold' && l.available > 0);
-  const passPrice = (l) => (min === null || l.ask >= min) && (max === null || l.ask < max);
+  const passPrice = (l) => (min === null && max === null) || (!onRequest(l) && (min === null || l.ask >= min) && (max === null || l.ask < max));
   const passFacets = (l, except) => facetDefs.every(([key]) => {
     if (key === except) return true;
     const sel = selected(key);
@@ -59,9 +60,10 @@ export default function Catalog({ type, mode }) {
   const results = useMemo(() => {
     const xs = base.filter((l) => passAvail(l) && passPrice(l) && passFacets(l));
     const by = {
-      newest: (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
-      'price-asc': (a, b) => a.ask - b.ask,
-      'price-desc': (a, b) => b.ask - a.ask,
+      // Cards come before accessories when both are listed together.
+      newest: (a, b) => (!type && (a.type === 'guard') - (b.type === 'guard')) || new Date(b.createdAt) - new Date(a.createdAt),
+      'price-asc': byPrice(1),
+      'price-desc': byPrice(-1),
       grade: (a, b) => (Number(b.grade) || 0) - (Number(a.grade) || 0),
       sold: (a, b) => new Date(b.soldAt || b.updatedAt) - new Date(a.soldAt || a.updatedAt),
       name: (a, b) => a.name.localeCompare(b.name),
@@ -126,7 +128,7 @@ export default function Catalog({ type, mode }) {
         <div className="chips">
           <button className={cls('chip', min === null && max === null && 'on')} onClick={() => setPrice(null, null)}>Any price</button>
           {PRICE_PRESETS.map(([l, a, b]) => {
-            const n = base.filter((x) => passAvail(x) && passFacets(x) && x.ask >= a && (b === null || x.ask < b)).length;
+            const n = base.filter((x) => passAvail(x) && passFacets(x) && !onRequest(x) && x.ask >= a && (b === null || x.ask < b)).length;
             return <button key={l} className={cls('chip', min === a && max === b && 'on')} onClick={() => setPrice(a, b)}>{l} <span className="n">{n}</span></button>;
           })}
         </div>
@@ -152,16 +154,15 @@ export default function Catalog({ type, mode }) {
   );
 
   return (
-    <div className="wrap" style={{ paddingBottom: 40 }}>
+    <div className="wide" style={{ paddingBottom: 40 }}>
       <div className="cat-head">
         <div className="crumbs"><Link to="/">Home</Link><span>/</span><span>{title}</span></div>
-        {(JP[type] || JP[mode]) && <span className="jp">{JP[type] || JP[mode]}</span>}
         <h1>{mode === 'search' ? (q ? `“${q}”` : 'Search') : title}</h1>
         {(sub || mode === 'search') && <p>{mode === 'search' ? `${results.length} result${results.length === 1 ? '' : 's'} across the collection.` : sub}</p>}
       </div>
       <div className="toolbar">
+        <nav className="cats" aria-label="Categories">{CATS.map(([l, to, t]) => <Link key={to} to={to} className={cls(!mode && t === (type || null) && 'on')}>{l}</Link>)}</nav>
         <button className="tbtn" onClick={() => setOpen(true)}><Icon name="filter" size={15} stroke={1.4} /> Filter{activeChips.length > 0 ? ` (${activeChips.length})` : ''}</button>
-        <span className="sep" />
         <select value={sort} onChange={(e) => setParam('sort', e.target.value === 'newest' ? null : e.target.value)} aria-label="Sort">
           <option value="newest">Recently added</option><option value="price-asc">Price, low to high</option><option value="price-desc">Price, high to low</option>
           {type === 'slab' && <option value="grade">Grade, high to low</option>}<option value="name">Name, A to Z</option>{mode === 'sold' && <option value="sold">Recently sold</option>}

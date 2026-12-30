@@ -8,6 +8,20 @@ const jpegPrefix = 'data:image/jpeg;base64,';
 const maxPhotoBytes = 2 * 1024 * 1024;
 const defaultCategories = ['Pokémon', 'Supplies', 'Other'];
 
+const detailColumns = {
+  set: 'set_name',
+  number: 'card_number',
+  rarity: 'rarity',
+  variant: 'variant',
+  grader: 'grader',
+  grade: 'grade',
+  cert: 'cert',
+  condition: 'condition',
+  acquired: 'acquired_on',
+  notes: 'notes',
+  sourceKey: 'source_key',
+};
+
 function mapItemFromDb(row) {
   return {
     id: row.id,
@@ -19,9 +33,13 @@ function mapItemFromDb(row) {
     market: Number(row.market_price),
     price: Number(row.price),
     tradeSaleId: row.trade_sale_id ?? null,
+    version: row.version,
+    photos: row.photos ?? [],
+    details: Object.fromEntries(Object.entries(detailColumns).map(([key, column]) => [key, row[column] ?? ''])),
   };
 }
 
+// One request must send the same columns for every row, so new items get the defaults.
 function mapItemToDb(item, { includeCost = true } = {}) {
   const id = item.id && uuidPattern.test(item.id) ? item.id : crypto.randomUUID();
   const sku = String(item.sku ?? '').trim() || `DB-${id.slice(0, 8).toUpperCase()}`;
@@ -33,7 +51,12 @@ function mapItemToDb(item, { includeCost = true } = {}) {
     qty: Number(item.qty ?? 0),
     market_price: Number(item.market ?? 0),
     price: Number(item.price ?? 0),
+    version: item.version ?? 1,
+    photos: item.photos ?? [],
   };
+  for (const [key, column] of Object.entries(detailColumns)) {
+    row[column] = key === 'acquired' ? item.details?.acquired || null : String(item.details?.[key] ?? '').trim();
+  }
   if (includeCost) {
     row.cost = item.cost == null || item.cost === '' ? null : Number(item.cost);
   }
@@ -94,6 +117,7 @@ function attachIncomingToSales(salesRows, mappedItems) {
       fee: Number(row.unit_fee),
       payment: row.payment_method,
       photoPath: row.photo_path ?? null,
+      onlineOrderId: row.online_order_id ?? null,
     };
     if (incoming?.length || row.payment_method === 'trade' || row.payment_method === 'mixed') {
       sale.incoming = incoming || [];
@@ -104,15 +128,15 @@ function attachIncomingToSales(salesRows, mappedItems) {
 
 function parseJpegDataUrl(dataUrl) {
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith(jpegPrefix)) {
-    throw Object.assign(new Error('Invalid trade photo.'), { status: 400 });
+    throw Object.assign(new Error('Invalid photo.'), { status: 400 });
   }
   const base64 = dataUrl.slice(jpegPrefix.length);
   const buffer = Buffer.from(base64, 'base64');
   if (buffer.length < 4 || buffer[0] !== 0xff || buffer[1] !== 0xd8 || buffer[2] !== 0xff) {
-    throw Object.assign(new Error('Invalid JPEG trade photo.'), { status: 400 });
+    throw Object.assign(new Error('Invalid JPEG photo.'), { status: 400 });
   }
   if (buffer.length > maxPhotoBytes) {
-    throw Object.assign(new Error('Trade photo exceeds 2 MB limit.'), { status: 413 });
+    throw Object.assign(new Error('Photo exceeds 2 MB limit.'), { status: 413 });
   }
   return buffer;
 }
@@ -136,7 +160,16 @@ async function readJsonBody(req, maxBytes = 4_000_000) {
 
 function formatSupabaseError(status, payload) {
   if (payload?.code === '23505') {
-    return { status: 409, message: 'This SKU already exists. Adjust its quantity in Scan.' };
+    if (payload.message?.includes('items_cert_key')) {
+      return { status: 409, message: 'That cert number is already on another slab.' };
+    }
+    return { status: 409, message: 'This SKU already exists. Edit that item to change its quantity.' };
+  }
+  if (payload?.code === '23503' && payload.message?.includes('set_pieces')) {
+    return { status: 409, message: 'That item is part of a set. Remove the set first.' };
+  }
+  if (payload?.message?.includes('items_cert_single')) {
+    return { status: 400, message: 'A slab with a cert number is one card. Add the others as separate items.' };
   }
   const msg = payload?.message || payload?.error || 'Supabase request failed.';
   return { status: status >= 400 && status < 500 ? status : 502, message: msg };
@@ -178,26 +211,75 @@ export function inventoryServer(mode) {
     return payload;
   }
 
+  // Supabase returns at most 1000 rows at a time.
+  async function restAll(path, headers) {
+    const rows = [];
+    for (;;) {
+      const page = await restJson(`${path}&limit=1000&offset=${rows.length}`, { headers });
+      rows.push(...page);
+      if (page.length < 1000) return rows;
+    }
+  }
+
   async function fetchItemsAndSales(headers) {
     const [itemRows, saleRows] = await Promise.all([
-      restJson('/rest/v1/items?select=*&order=created_at.asc,id.asc', { headers }),
-      restJson('/rest/v1/sales?select=*&order=sale_date.desc,created_at.desc', { headers }),
+      restAll('/rest/v1/items?select=*&order=created_at.asc,id.asc', headers),
+      restAll('/rest/v1/sales?select=*&order=sale_date.desc,created_at.desc,id.asc', headers),
     ]);
     const items = itemRows.map(mapItemFromDb);
     const sales = attachIncomingToSales(saleRows, items);
     return { items, sales };
   }
 
-  async function uploadTradePhoto(saleId, dataUrl, token) {
+  async function fetchOnline(headers) {
+    const [[store], listings, showStock, orders] = await Promise.all([
+      restJson('/rest/v1/online_store?select=is_open,notice', { headers }),
+      restAll('/rest/v1/online_listings?select=id,unit_amount,available&order=id', headers),
+      restAll('/rest/v1/show_stock?select=item_id,show_id,qty&order=item_id', headers),
+      restJson(
+        '/rest/v1/online_orders?select=*,items:online_order_items(name,sku,qty,unit_amount)' +
+          '&status=in.(paid,posted,refund_due,refunded)&order=paid_at.desc&limit=200',
+        { headers },
+      ),
+    ]);
+    return {
+      isOpen: store.is_open,
+      notice: store.notice,
+      listings: Object.fromEntries(
+        listings.map((row) => [row.id, { price: row.unit_amount / 100, available: row.available }]),
+      ),
+      showStock: showStock.map((row) => ({ itemId: row.item_id, showId: row.show_id, qty: row.qty })),
+      orders: orders.map((row) => ({
+        id: row.id,
+        number: row.number,
+        status: row.status,
+        paidAt: row.paid_at,
+        customer: row.customer,
+        shipping: row.shipping_name,
+        total: row.total_amount / 100,
+        refunded: row.refunded_amount / 100,
+        tracking: row.tracking,
+        items: row.items,
+      })),
+    };
+  }
+
+  // Photos of stock are public, for the shop. Each upload gets a new path, so it can be cached for good.
+  const uploadItemPhoto = (itemId, dataUrl, token) =>
+    uploadPhoto('item-photos', itemId, dataUrl, token, { 'Cache-Control': 'max-age=31536000' });
+  const uploadTradePhoto = (saleId, dataUrl, token) =>
+    uploadPhoto('trade-photos', saleId, dataUrl, token, { 'x-upsert': 'true' });
+
+  async function uploadPhoto(bucket, folder, dataUrl, token, extraHeaders) {
     const buffer = parseJpegDataUrl(dataUrl);
-    const photoPath = `${saleId}/${crypto.randomUUID()}.jpg`;
-    const response = await fetch(`${base}/storage/v1/object/trade-photos/${photoPath}`, {
+    const photoPath = `${folder}/${crypto.randomUUID()}.jpg`;
+    const response = await fetch(`${base}/storage/v1/object/${bucket}/${photoPath}`, {
       method: 'POST',
       headers: {
         apikey,
         Authorization: 'Bearer ' + token,
         'Content-Type': 'image/jpeg',
-        'x-upsert': 'true',
+        ...extraHeaders,
       },
       body: buffer,
       signal: AbortSignal.timeout(20000),
@@ -210,7 +292,7 @@ export function inventoryServer(mode) {
       } catch {
         // non-JSON storage error
       }
-      throw Object.assign(new Error(payload?.message || payload?.error || 'Could not upload trade photo.'), {
+      throw Object.assign(new Error(payload?.message || payload?.error || 'Could not upload the photo.'), {
         status: response.status >= 400 && response.status < 500 ? response.status : 502,
       });
     }
@@ -227,6 +309,23 @@ export function inventoryServer(mode) {
       },
       signal: AbortSignal.timeout(10000),
     }).catch(() => {});
+  }
+
+  async function savedPhotos(filter, headers) {
+    const rows = await restAll(`/rest/v1/items?select=photos&${filter}&order=id`, headers);
+    return rows.flatMap((row) => row.photos);
+  }
+
+  // Called after the database no longer refers to these files. A file left behind does no harm.
+  async function deleteItemPhotos(paths, token) {
+    for (let i = 0; i < paths.length; i += 100) {
+      await fetch(`${base}/storage/v1/object/item-photos`, {
+        method: 'DELETE',
+        headers: { apikey, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefixes: paths.slice(i, i + 100) }),
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => {});
+    }
   }
 
   const install = (server) => {
@@ -261,14 +360,67 @@ export function inventoryServer(mode) {
 
         // GET /api/personal-inventory -> load full workspace from 4 tables
         if ((reqPath === '/' || reqPath === '') && req.method === 'GET') {
-          const [{ items, sales }, showRows, settingsRows] = await Promise.all([
+          const [{ items, sales }, pieceRows, showRows, settingsRows, online] = await Promise.all([
             fetchItemsAndSales(headers),
+            restAll('/rest/v1/set_pieces?select=set_id,item_id,qty&order=set_id,item_id', headers),
             restJson('/rest/v1/shows?select=*&order=event_date.desc,created_at.desc', { headers }),
             restJson('/rest/v1/settings?id=eq.main&select=*', { headers }),
+            fetchOnline(headers),
           ]);
           const shows = showRows.map(mapShowFromDb);
           const settings = mapSettingsFromDb(settingsRows[0]);
-          return send(200, { items, shows, sales, ...settings });
+          const pieces = {};
+          for (const row of pieceRows) (pieces[row.set_id] ||= []).push({ itemId: row.item_id, qty: row.qty });
+          return send(200, { items, pieces, shows, sales, online, ...settings });
+        }
+
+        // PATCH /api/personal-inventory/online -> open or close the store, change its notice
+        if (reqPath === '/online' && req.method === 'PATCH') {
+          const { isOpen, notice } = await readJsonBody(req);
+          await restJson('/rest/v1/online_store?id=eq.main', {
+            method: 'PATCH',
+            headers: { ...headers, Prefer: 'return=minimal' },
+            body: { is_open: Boolean(isOpen), notice: String(notice ?? '').trim() },
+          });
+          return send(200, await fetchOnline(headers));
+        }
+
+        // POST /api/personal-inventory/show-stock -> take labelled copies off the online store
+        if (reqPath === '/show-stock' && req.method === 'POST') {
+          const { showId, items } = await readJsonBody(req);
+          if (!uuidPattern.test(showId || '') || !Array.isArray(items)) return send(400, 'Invalid show stock.');
+          const packed = await restJson('/rest/v1/rpc/pack_for_show', {
+            method: 'POST',
+            headers,
+            body: { p_show_id: showId, p_items: items },
+          });
+          return send(200, { packed });
+        }
+
+        // POST /api/personal-inventory/show-stock/release -> put copies back online
+        if (reqPath === '/show-stock/release' && req.method === 'POST') {
+          const { showId, itemId } = await readJsonBody(req);
+          if (!uuidPattern.test(showId || '') || (itemId && !uuidPattern.test(itemId))) {
+            return send(400, 'Invalid show stock.');
+          }
+          await restJson(`/rest/v1/show_stock?show_id=eq.${showId}${itemId ? `&item_id=eq.${itemId}` : ''}`, {
+            method: 'DELETE',
+            headers: { ...headers, Prefer: 'return=minimal' },
+          });
+          return send(200, { ok: true });
+        }
+
+        // POST /api/personal-inventory/orders/:id/posted -> mark a paid order as sent
+        const postedMatch = /^\/orders\/([^/]+)\/posted$/.exec(reqPath);
+        if (postedMatch && req.method === 'POST') {
+          if (!uuidPattern.test(postedMatch[1])) return send(400, 'Invalid order id.');
+          const { tracking } = await readJsonBody(req);
+          await restJson(`/rest/v1/online_orders?id=eq.${postedMatch[1]}&status=eq.paid`, {
+            method: 'PATCH',
+            headers: { ...headers, Prefer: 'return=minimal' },
+            body: { status: 'posted', tracking: String(tracking ?? '').trim(), posted_at: new Date().toISOString() },
+          });
+          return send(200, { ok: true });
         }
 
         // POST /api/personal-inventory/photos -> upload trade photo to Storage
@@ -306,24 +458,55 @@ export function inventoryServer(mode) {
           });
         }
 
+        // POST /api/personal-inventory/item-photos -> upload one photo of an item
+        if (reqPath === '/item-photos' && req.method === 'POST') {
+          const { itemId, jpeg } = await readJsonBody(req);
+          if (!uuidPattern.test(itemId || '')) return send(400, 'Invalid item id.');
+          return send(200, { path: await uploadItemPhoto(itemId, jpeg, token) });
+        }
+
         // POST /api/personal-inventory/items -> create or update single item
         if (reqPath === '/items' && req.method === 'POST') {
           const { item } = await readJsonBody(req);
           if (!item || typeof item !== 'object') return send(400, 'Invalid item.');
+          const photos = item.photos ?? [];
+          if (!Array.isArray(photos) || !photos.every((path) => photoPathPattern.test(path))) {
+            return send(400, 'Invalid photos.');
+          }
+          const before = uuidPattern.test(item.id || '') ? await savedPhotos(`id=eq.${item.id}`, headers) : [];
           const rows = await restJson('/rest/v1/items?on_conflict=id', {
             method: 'POST',
             headers: upsertHeaders,
             body: mapItemToDb(item),
           });
+          await deleteItemPhotos(before.filter((path) => !photos.includes(path)), token);
           return send(200, { item: mapItemFromDb(rows[0]) });
+        }
+
+        // POST /api/personal-inventory/sets -> create a set, or change one
+        if (reqPath === '/sets' && req.method === 'POST') {
+          const { set, pieces } = await readJsonBody(req);
+          if (!uuidPattern.test(set?.id || '') || !Array.isArray(pieces)) return send(400, 'Invalid set.');
+          const photos = set.photos ?? [];
+          if (!Array.isArray(photos) || !photos.every((path) => photoPathPattern.test(path))) {
+            return send(400, 'Invalid photos.');
+          }
+          const row = mapItemToDb({ ...set, category: 'Sets', details: { notes: set.notes } }, { includeCost: false });
+          const before = await savedPhotos(`id=eq.${set.id}`, headers);
+          await restJson('/rest/v1/rpc/save_set', {
+            method: 'POST',
+            headers,
+            body: { p_set: row, p_pieces: pieces.map(({ itemId, qty }) => ({ item_id: itemId, qty })) },
+          });
+          await deleteItemPhotos(before.filter((path) => !photos.includes(path)), token);
+          return send(200, { ok: true });
         }
 
         // DELETE /api/personal-inventory/items -> clear all items
         if (reqPath === '/items' && req.method === 'DELETE') {
-          await restJson('/rest/v1/items?id=not.is.null', {
-            method: 'DELETE',
-            headers: { ...headers, Prefer: 'return=minimal' },
-          });
+          const photos = await savedPhotos('id=not.is.null', headers);
+          await restJson('/rest/v1/rpc/delete_items', { method: 'POST', headers, body: {} });
+          await deleteItemPhotos(photos, token);
           return send(200, { ok: true });
         }
 
@@ -347,12 +530,9 @@ export function inventoryServer(mode) {
             return send(400, 'Invalid item ids.');
           }
           if (!ids.length) return send(200, { ok: true });
-          const url = new URL(base + '/rest/v1/items');
-          url.searchParams.set('id', `in.(${ids.join(',')})`);
-          await restJson(url.pathname + url.search, {
-            method: 'DELETE',
-            headers: { ...headers, Prefer: 'return=minimal' },
-          });
+          const photos = await savedPhotos(`id=in.(${ids.join(',')})`, headers);
+          await restJson('/rest/v1/rpc/delete_items', { method: 'POST', headers, body: { p_ids: ids } });
+          await deleteItemPhotos(photos, token);
           return send(200, { ok: true });
         }
 
@@ -369,11 +549,16 @@ export function inventoryServer(mode) {
           if (itemPatch && typeof itemPatch === 'object') {
             const patchRow = mapItemToDb({ ...itemPatch, id: itemId }, { includeCost: false });
             delete patchRow.id;
+            if (!Array.isArray(patchRow.photos) || !patchRow.photos.every((path) => photoPathPattern.test(path))) {
+              return send(400, 'Invalid photos.');
+            }
+            const before = await savedPhotos(`id=eq.${itemId}`, headers);
             await restJson(`/rest/v1/items?id=eq.${itemId}`, {
               method: 'PATCH',
               headers: { ...headers, Prefer: 'return=minimal' },
               body: patchRow,
             });
+            await deleteItemPhotos(before.filter((path) => !patchRow.photos.includes(path)), token);
           }
           await restJson('/rest/v1/rpc/allocate_item_cost', {
             method: 'POST',

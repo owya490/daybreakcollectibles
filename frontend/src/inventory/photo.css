@@ -10,7 +10,7 @@
 .ims .trade-photo legend {
   padding: 0 6px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--navy-deep);
 }
 
@@ -27,7 +27,7 @@
   max-height: 220px;
   margin-bottom: 10px;
   border-radius: var(--r-sm);
-  background: #161525;
+  background: var(--night);
   object-fit: contain;
 }
 
@@ -50,7 +50,7 @@
   border-radius: var(--r-sm);
   background: var(--surface);
   color: var(--navy);
-  font: 500 13px/1.4 var(--sans);
+  font: 400 14px/1.4 var(--sans);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -107,4 +107,26 @@
   margin: 8px 0 0;
   font-size: 12px;
   color: var(--quiet);
+}
+
+.ims .item-photos ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.ims .item-photos img {
+  height: 170px;
+  background: var(--paper-2);
+}
+
+.ims .item-thumb {
+  float: left;
+  width: 44px;
+  height: 58px;
+  margin: 0 12px 24px 0;
+  object-fit: contain;
 }

@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { download, toCSV } from '../lib/util.js';
-import {readFile,parseRows,exportColumns,workbook,defaults,identity,textKeys,formulaPrefix} from './spreadsheets.js';
+import {exportColumns,workbook,textKeys,formulaPrefix} from './spreadsheets.js';
 import './transfer.css';
 
-export default function Transfer({ items, upsertItems, fees = [] }) {
+export default function Export({ items, fees = [] }) {
   const dialog = useRef(null);
   const available = exportColumns();
   const [selected, setSelected] = useState(() => available.map(({ key }) => key));
   const [filename, setFilename] = useState('');
-  const input = useRef(null);
-  const latest = useRef(items);
-  latest.current = items;
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -19,53 +16,6 @@ export default function Transfer({ items, upsertItems, fees = [] }) {
     const id = setTimeout(() => setMessage(''), 6000);
     return () => clearTimeout(id);
   }, [message]);
-
-  async function importInventory(event) {
-    const file = event.target.files[0];
-    event.target.value = '';
-    if (!file) return;
-    setBusy(true);
-    setMessage('');
-    try {
-      const imported = parseRows(await readFile(file));
-      const inventory = latest.current;
-      const positions = new Map();
-      inventory.forEach((item, index) => {
-        const key = identity(item);
-        positions.set(key, positions.has(key) ? -1 : index);
-      });
-      const toUpsert = [];
-      let updated = 0;
-      let added = 0;
-      for (const item of imported) {
-        const position = positions.get(identity(item));
-        if (position === -1)
-          throw new Error(
-            `Multiple inventory items match ${item.name}. Resolve the duplicates before importing.`,
-          );
-        if (position === undefined) {
-          toUpsert.push({ ...defaults, ...item, id: crypto.randomUUID() });
-          added++;
-        } else {
-          toUpsert.push({ ...inventory[position], ...item });
-          updated++;
-        }
-      }
-      if (
-        updated &&
-        !window.confirm(
-          `Import ${added} new items and update ${updated} matching items? Quantities and prices supplied in the file will replace existing values.`,
-        )
-      )
-        return;
-      await upsertItems(toUpsert);
-      setMessage(`Imported ${added} new items and updated ${updated} matching items.`);
-    } catch (error) {
-      setMessage(error.message || 'Could not import this file.');
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function exportInventory(format) {
     const chosen = available.filter(({ key }) => selected.includes(key));
@@ -101,10 +51,6 @@ export default function Transfer({ items, upsertItems, fees = [] }) {
 
   return (
     <>
-      <button type="button" onClick={() => input.current.click()} disabled={busy}>
-        <Icon name="upload" size={16} /> Import
-      </button>
-      <input ref={input} type="file" accept=".csv,.xls,.xlsx" hidden onChange={importInventory} />
       <button type="button" onClick={() => {setSelected(available.map(c=>c.key));dialog.current.showModal();}} disabled={busy || !items.length}>
         <Icon name="download" size={16} /> Export
       </button>

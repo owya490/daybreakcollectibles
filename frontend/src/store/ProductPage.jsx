@@ -4,8 +4,11 @@ import { useDB, listings, unitById, productById, availableQty } from '../data/db
 import { ProductImage, Empty } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import ProductTile from './ProductTile.jsx';
+import { setSize } from './setLayout.js';
+import Rail from './Rail.jsx';
+import CardArt, { isScan } from './CardArt.jsx';
 import { useShop } from './shop.jsx';
-import { aud, cls, TYPE_LABEL, TYPE_PATH, fmtDate } from '../lib/util.js';
+import { aud, cls, gradeOf, onRequest, priceOf, typeLabel, TYPE_PATH, fmtDate } from '../lib/util.js';
 
 export default function ProductPage() {
   const { unitId } = useParams();
@@ -25,6 +28,7 @@ export default function ProductPage() {
   const avail = availableQty(unit, shop.holder);
   const sold = unit.status === 'sold' || unit.qty <= 0;
   const heldElsewhere = !sold && avail <= 0;
+  const enquire = onRequest(unit);
   const inCart = shop.inCart(unit.id);
   const otherCopies = all.filter((x) => x.productId === product.id && x.unitId !== unit.id);
   const related = all.filter((x) => x.unitId !== unit.id && x.productId !== product.id && x.available > 0 && (x.pokemon && x.pokemon === product.pokemon || x.set === product.set || x.type === product.type)).slice(0, 8);
@@ -34,8 +38,9 @@ export default function ProductPage() {
   const finishes = product.type === 'guard' ? all.filter((x) => x.productId === product.id).concat(all.some((x) => x.unitId === unit.id) ? [] : [{ ...l, available: avail }]).sort((a, b) => String(a.variant).localeCompare(String(b.variant))) : [];
   const ship = s.settings.shipping.filter((x) => x.active);
 
-  const spec = {
-    slab: [['Pokémon', product.pokemon], ['Set', product.set], ['Card number', product.number], ['Language', product.language], ['PSA grade', unit.grade], ['Certification', unit.cert], ['Rarity', product.rarity], ['Variant', product.variant], ['Era', product.era]],
+  const size = setSize(unit);
+  const spec = size ? [['Pieces', size], ['Set', product.set], ['Grade', unit.grade && gradeOf(unit)], ['Sold as', 'One set']].filter(([, v]) => v) : {
+    slab: [['Pokémon', product.pokemon], ['Set', product.set], ['Card number', product.number], ['Language', product.language], ['Grade', gradeOf(unit)], ['Certification', unit.cert], ['Rarity', product.rarity], ['Variant', product.variant], ['Era', product.era]],
     single: [['Pokémon', product.pokemon], ['Set', product.set], ['Card number', product.number], ['Language', product.language], ['Rarity', product.rarity], ['Variant', product.variant], ['Condition', unit.condition], ['Quantity available', avail]],
     sealed: [['Product type', product.productType], ['Set', product.set], ['Language', product.language], ['Release year', product.releaseYear], ['Condition', unit.condition], ['Quantity available', avail]],
     guard: [['Artwork', product.design], ['From', product.artwork], ['Border', unit.variant || product.colour], ['Finish', unit.style || product.style], ['Fits', product.compatibility || 'PSA slabs (standard holder)'], ['Card', 'Not included'], ['Stock', avail > 0 ? `${avail} available` : 'Sold out']],
@@ -43,9 +48,9 @@ export default function ProductPage() {
 
   const status = sold ? ['red', 'Sold'] : heldElsewhere ? ['amber', "In another client's checkout"] : avail === 1 ? ['', 'One available'] : ['', `${avail} available`];
   return (
-    <div className="wrap">
-      <div className="crumbs" style={{ paddingTop: 30, justifyContent: 'flex-start' }}>
-        <Link to="/">Home</Link><span>/</span><Link to={`/${TYPE_PATH[product.type]}`}>{TYPE_LABEL[product.type]}</Link><span>/</span><span>{product.name}</span>
+    <div className="pdp-page">
+      <div className="crumbs wide">
+        <Link to="/">Home</Link><span>/</span><Link to={`/${TYPE_PATH[product.type]}`}>{typeLabel({ ...unit, type: product.type })}</Link><span>/</span><span>{product.name}</span>
       </div>
       <div className="pdp">
         <div className="pdp-gallery">
@@ -53,20 +58,21 @@ export default function ProductPage() {
             <div className="pdp-thumbs">{imgs.map((im, i) => <button key={i} className={cls(i === img && 'on')} onClick={() => setImg(i)} aria-label={`Image ${i + 1}`}><ProductImage product={gallery} index={i} compact /></button>)}</div>
           ) : <div />}
           <div className="pdp-stage">
-            <ProductImage product={gallery} index={img} />
-            {product.type !== 'guard' && gallery.images?.[img]?.source && <p className="tiny muted center" style={{ marginTop: 22, letterSpacing: '0.04em' }}>{gallery.images[img].label ? `${gallery.images[img].label} · ` : ''}Image: {gallery.images[img].source}</p>}
+            <CardArt key={img} l={{ ...l, images: gallery.images }} index={img} compact={false} />
+            {product.type !== 'guard' && gallery.images?.[img]?.source && <p className="tiny muted center" style={{ marginTop: 22, letterSpacing: '0.04em' }}>{gallery.images[img].label ? `${gallery.images[img].label} · ` : ''}Card image: {gallery.images[img].source}{product.type === 'slab' && isScan(gallery.images[img]) ? '. Case and label are illustrative.' : ''}</p>}
           </div>
         </div>
 
         <div className="pdp-info">
-          <div className="kicker eyebrow">
-            <span>{TYPE_LABEL[product.type]}</span>
+          <div className="kicker label">
+            <span>{typeLabel({ ...unit, type: product.type })}</span>
             {product.language && <span>{product.language}</span>}
             {product.demo && <span className="badge grey">Sample</span>}
           </div>
           <h1 style={{ marginTop: 14 }}>{product.name}</h1>
-          <p className="sub">{[product.set, product.number].filter(Boolean).join(', ')}{unit.grade ? ` · PSA ${unit.grade}` : ''}</p>
-          <div className="pdp-price">{aud(unit.ask)}</div>
+          <p className="sub">{[[product.set, product.number].filter(Boolean).join(', '), unit.grade && gradeOf(unit)].filter(Boolean).join(' · ')}</p>
+          <div className="pdp-price">{priceOf(unit)}</div>
+          {unit.online && !enquire && <p className="tiny muted">Online price, including our cost of taking payment online.</p>}
           <div className="pdp-status">
             <span><span className={cls('dot', status[0])} />{status[1]}</span>
             {unit.negotiable && !sold && <span>Negotiable at shows</span>}
@@ -75,12 +81,14 @@ export default function ProductPage() {
 
           {!sold && (
             <div className="row" style={{ marginTop: 28, gap: 10 }}>
-              {avail > 1 && (
+              {!enquire && avail > 1 && (
                 <div className="qty"><button onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="Decrease">−</button><span>{qty}</span><button onClick={() => setQty((q) => Math.min(avail, q + 1))} aria-label="Increase">+</button></div>
               )}
-              <button className="btn lg grow" disabled={heldElsewhere || (inCart && unit.qty === 1)} onClick={() => shop.add(unit.id, qty)}>
+              {enquire ? (
+                <Link className="btn lg grow" to={`/contact?${new URLSearchParams({ about: `${product.name}${unit.grade ? `, ${gradeOf(unit)}` : ''} (SKU ${unit.sku})` })}`}>Enquire</Link>
+              ) : <button className="btn lg grow" disabled={heldElsewhere || (inCart && unit.qty === 1)} onClick={() => shop.add(unit.id, qty)}>
                 {inCart && unit.qty === 1 ? 'In your bag' : heldElsewhere ? 'Currently held' : 'Add to bag'}
-              </button>
+              </button>}
               <button className="btn secondary lg square" onClick={() => shop.toggleWish(unit.id)} aria-label="Wishlist" style={{ width: 52 }}>
                 <Icon name="heart" stroke={1.4} style={shop.wish.includes(unit.id) ? { fill: 'var(--red)', color: 'var(--red)' } : undefined} />
               </button>
@@ -101,6 +109,14 @@ export default function ProductPage() {
 
           <dl className="spec">{spec.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{k === 'Certification' ? <>{v} {unit.certVerified && <a className="small" style={{ color: 'var(--navy)', marginLeft: 8, borderBottom: '1px solid var(--line-2)' }} href={`https://www.psacard.com/cert/${String(v).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">Verify on PSA</a>}</> : v}</dd></Fragment>)}</dl>
 
+          {size > 0 && (
+            <details className="acc" open><summary>In this set</summary>
+              <ul style={{ paddingLeft: 18, margin: 0 }}>
+                {unit.pieces.map((piece, i) => <li key={i}>{piece.qty > 1 ? `${piece.qty} × ` : ''}{piece.name}{piece.cert ? `, cert ${piece.cert}` : ''}</li>)}
+              </ul>
+            </details>
+          )}
+
           {product.description && <details className="acc" open><summary>Description</summary><div>{product.description}</div></details>}
 
           {product.type === 'guard' && <p className="tiny muted" style={{ marginTop: 18, lineHeight: 1.6 }}>The card shown is for display and is not included. Daybreak Extended Art Guards are unofficial fan accessories and are not affiliated with, endorsed, sponsored, or approved by Nintendo, Creatures, GAME FREAK or The Pokémon Company.</p>}
@@ -108,17 +124,18 @@ export default function ProductPage() {
           {product.type !== 'guard' && otherCopies.length > 0 && (
             <details className="acc" open><summary>Other copies of this card</summary>
               <div className="copies" style={{ marginTop: 0 }}>
-                <Link to={`/item/${unit.id}`} className="on"><span>{unit.grade ? `PSA ${unit.grade}` : unit.condition} · viewing</span><span>{aud(unit.ask)}</span></Link>
-                {otherCopies.map((c) => <Link key={c.unitId} to={`/item/${c.unitId}`}><span>{c.grade ? `PSA ${c.grade}` : c.condition}{c.available <= 0 ? ' · sold' : ''}</span><span>{aud(c.ask)}</span></Link>)}
+                <Link to={`/item/${unit.id}`} className="on"><span>{unit.grade ? gradeOf(unit) : unit.condition} · viewing</span><span>{priceOf(unit)}</span></Link>
+                {otherCopies.map((c) => <Link key={c.unitId} to={`/item/${c.unitId}`}><span>{c.grade ? gradeOf(c) : c.condition}{c.available <= 0 ? ' · sold' : ''}</span><span>{priceOf(c)}</span></Link>)}
               </div>
             </details>
           )}
 
           {guards.length > 0 && (
             <details className="acc" open><summary>Pairs with</summary>
-              <div className="row" style={{ gap: 16 }}>
-                {guards.slice(0, 2).map((g) => <Link key={g.unitId} to={`/item/${g.unitId}`} className="row grow" style={{ gap: 12 }}><div style={{ width: 48 }}><ProductImage product={g} compact /></div><div className="small"><div className="serif" style={{ fontSize: 15 }}>{g.name.replace('Daybreak Guard: ', '')}</div><div>{aud(g.ask)}</div></div></Link>)}
+              <div className="pairs">
+                {guards.slice(0, 4).map((g) => <Link key={g.unitId} to={`/item/${g.unitId}`}><CardArt l={g} /><div><b>{g.name}</b>{g.variant && <span>{g.variant} border</span>}<span>{priceOf(g)}</span></div></Link>)}
               </div>
+              {product.type === 'single' && <p className="tiny muted">Guards fit cards graded by PSA, in a standard holder.</p>}
             </details>
           )}
 
@@ -132,9 +149,9 @@ export default function ProductPage() {
         </div>
       </div>
       {related.length > 0 && (
-        <section className="section">
-          <div className="section-head"><div><div className="eyebrow">You may also consider</div><h2>From the same shelf</h2></div></div>
-          <div className="rail">{related.map((x) => <ProductTile key={x.unitId} l={x} />)}</div>
+        <section className="section wide">
+          <div className="section-head"><h2>From the same shelf</h2></div>
+          <Rail>{related.map((x) => <ProductTile key={x.unitId} l={x} />)}</Rail>
         </section>
       )}
     </div>

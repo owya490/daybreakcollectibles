@@ -91,15 +91,18 @@ export const useConfirm = () => useContext(ConfirmCtx);
 
 // ---------- Product imagery ----------
 /** Shows the product's real image, or a clearly labelled placeholder. Never a substitute image. */
-export function ProductImage({ product, index = 0, className, square, slab, alt, note, compact }) {
+export function ProductImage({ product, index = 0, className, square, slab, alt, note, compact, onShape }) {
   const img = product?.images?.[index];
   const [broken, setBroken] = useState(false);
-  useEffect(() => setBroken(false), [img?.url]);
+  const [ready, setReady] = useState(false);
+  const el = useRef(null);
+  useEffect(() => { setBroken(false); setReady(!!el.current?.complete && el.current.naturalWidth > 0); }, [img?.url]);
+  const loaded = () => { setReady(true); onShape?.(el.current.naturalWidth / el.current.naturalHeight); };
   const shape = square ? 'square' : slab ? 'slab' : '';
   return (
     <div className={cls('pimg', shape, className)}>
       {img?.url && !broken ? (
-        <img src={img.url} alt={alt || product?.name || ''} loading="lazy" decoding="async" onError={() => setBroken(true)} referrerPolicy="no-referrer" />
+        <img ref={el} className={ready ? undefined : 'pending'} onLoad={loaded} src={img.url} alt={alt || product?.name || ''} loading="lazy" decoding="async" onError={() => setBroken(true)} referrerPolicy="no-referrer" />
       ) : (
         <div className="placeholder">
           <img className="ph-crest" src={BRAND.crest} alt="" aria-hidden="true" />

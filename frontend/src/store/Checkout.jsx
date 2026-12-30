@@ -4,11 +4,20 @@ import { useDB, reserve, release, createOrder, checkDiscount, hasDemoData, REMOT
 import { ProductImage, Field, Empty, useToast } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 import { useShop } from './shop.jsx';
-import { aud, r2, cls } from '../lib/util.js';
+import StripeCheckout from './StripeCheckout.jsx';
+import { pendingCheckout } from '../data/onlineStore.js';
+import { aud, r2, cls, gradeOf } from '../lib/util.js';
 
 const STATES = ['NSW', 'VIC', 'QLD', 'WA', 'SA', 'TAS', 'ACT', 'NT'];
 
+/** Cards from the inventory are paid for through Stripe. Other stock is ordered by bank transfer. */
 export default function Checkout() {
+  const shop = useShop();
+  const [paying] = useState(() => Boolean(pendingCheckout()));
+  return paying || shop.lines.some((l) => l.unit.online) ? <StripeCheckout /> : <OrderCheckout />;
+}
+
+function OrderCheckout() {
   const s = useDB();
   const shop = useShop();
   const toast = useToast();
@@ -19,16 +28,15 @@ export default function Checkout() {
   const [code, setCode] = useState('');
   const [applied, setApplied] = useState(null);
   const isLiveStore = REMOTE && !hasDemoData(s);
-  const stripeReady = !!(settings.integrations.stripePublishableKey && settings.integrations.checkoutApiUrl);
-  const [pay, setPay] = useState(() => (isLiveStore && !stripeReady ? 'bank' : 'card'));
+  const [pay, setPay] = useState(() => (isLiveStore ? 'bank' : 'card'));
   const [hold, setHold] = useState(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
   const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
-    if (isLiveStore && !stripeReady && pay === 'card') setPay('bank');
-  }, [isLiveStore, stripeReady, pay]);
+    if (isLiveStore && pay === 'card') setPay('bank');
+  }, [isLiveStore, pay]);
 
   // Reserve stock while the customer is checking out (prevents double-selling one-off cards).
   const key = shop.lines.map((l) => `${l.unitId}:${l.qty}`).join(',');
@@ -86,22 +94,11 @@ export default function Checkout() {
     }
     setBusy(true);
     try {
-      const items = shop.lines.map((l) => ({ unitId: l.unitId, productId: l.product.id, name: l.product.name + (l.unit.grade ? ` PSA ${l.unit.grade}` : ''), sku: l.unit.sku, qty: l.qty, price: l.price, image: l.product.images?.[0]?.url || null }));
+      const items = shop.lines.map((l) => ({ unitId: l.unitId, productId: l.product.id, name: l.product.name + (l.unit.grade ? ` ${gradeOf(l.unit)}` : ''), sku: l.unit.sku, qty: l.qty, price: l.price, image: l.product.images?.[0]?.url || null }));
       const base = { items, customer: { ...form }, shippingMethod: ship?.name, shipping, discountCode: applied?.code || null, discount, creditApplied, total, holder: shop.holder };
-      if (isLiveStore && pay === 'card' && !stripeReady) throw new Error('Card payments are not available yet. Choose bank transfer.');
-      if (pay === 'card' && stripeReady) {
-        // Production path: server creates a Stripe Checkout Session; webhook marks the order paid.
-        const order = await createOrder({ ...base, payment: { provider: 'stripe', status: 'pending' } });
-        const res = await fetch(settings.integrations.checkoutApiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId: order.id, number: order.number, email: form.email, items, shipping, discount, creditApplied, currency: 'aud', successUrl: `${location.origin}/order/${order.id}`, cancelUrl: `${location.origin}/checkout` }) });
-        if (!res.ok) throw new Error('Could not start card payment. Your items are held; try again or choose bank transfer.');
-        const { url } = await res.json();
-        shop.clear();
-        window.location.href = url;
-        return;
-      }
       const payment = pay === 'bank'
         ? { provider: 'bank_transfer', status: 'pending', reference: null }
-        : { provider: 'demo', status: 'paid', reference: 'DEMO-' + Date.now().toString(36).toUpperCase(), note: 'Simulated card payment (Stripe not configured)' };
+        : { provider: 'demo', status: 'paid', reference: 'DEMO-' + Date.now().toString(36).toUpperCase(), note: 'Simulated card payment' };
       const order = await createOrder({ ...base, payment });
       shop.clear();
       nav(`/order/${order.id}`);
@@ -159,9 +156,9 @@ export default function Checkout() {
           <div className="panel">
             <h3>Payment</h3>
             <div className="stack" style={{ gap: 8 }}>
-              {(!isLiveStore || stripeReady) && <label className={cls('radio-card', pay === 'card' && 'on')}>
+              {!isLiveStore && <label className={cls('radio-card', pay === 'card' && 'on')}>
                 <input type="radio" checked={pay === 'card'} onChange={() => setPay('card')} />
-                <div className="grow"><b>Card, Apple Pay or Google Pay</b><div className="tiny muted">{stripeReady ? 'Secure payment via Stripe. You will be redirected.' : 'Stripe is not connected yet. This preview simulates a successful payment.'}</div></div>
+                <div className="grow"><b>Card, Apple Pay or Google Pay</b><div className="tiny muted">This preview simulates a successful payment.</div></div>
                 <Icon name="credit" />
               </label>}
               <label className={cls('radio-card', pay === 'bank' && 'on')}>
@@ -170,7 +167,7 @@ export default function Checkout() {
                 <Icon name="dollar" />
               </label>
             </div>
-            {!isLiveStore && !stripeReady && pay === 'card' && <div className="notice warn" style={{ marginTop: 12 }}>Demo mode: no real charge is made. Connect Stripe in Admin › API Integrations to take live payments.</div>}
+            {!isLiveStore && pay === 'card' && <div className="notice warn" style={{ marginTop: 12 }}>Demo mode: no real charge is made.</div>}
           </div>
         </div>
 
@@ -179,7 +176,7 @@ export default function Checkout() {
           {shop.lines.map((l) => (
             <div className="cline" key={l.unitId} style={{ gridTemplateColumns: '46px 1fr auto' }}>
               <ProductImage product={l.product} compact />
-              <div style={{ minWidth: 0 }}><div className="small" style={{ fontWeight: 600 }}>{l.product.name}{l.unit.grade ? ` · PSA ${l.unit.grade}` : ''}</div><div className="tiny muted">Qty {l.qty}</div>{l.problem && <div className="err tiny">{l.problem}</div>}</div>
+              <div style={{ minWidth: 0 }}><div className="small" style={{ fontWeight: 600 }}>{l.product.name}{l.unit.grade ? ` · ${gradeOf(l.unit)}` : ''}</div><div className="tiny muted">Qty {l.qty}</div>{l.problem && <div className="err tiny">{l.problem}</div>}</div>
               <b className="small">{aud(l.price * l.qty)}</b>
             </div>
           ))}
@@ -196,7 +193,7 @@ export default function Checkout() {
             <p className="tiny muted">Includes GST where applicable.</p>
           </div>
           <button className="btn lg block" style={{ marginTop: 14 }} disabled={busy || shop.lines.some((l) => l.problem)} onClick={placeOrder}>
-            {busy ? 'Placing order…' : pay === 'bank' ? 'Place order' : stripeReady ? `Pay ${aud(total)}` : `Place order · ${aud(total)}`}
+            {busy ? 'Placing order…' : pay === 'bank' ? 'Place order' : `Place order · ${aud(total)}`}
           </button>
           <p className="tiny muted center" style={{ marginTop: 10 }}>By placing an order you agree to our <Link to="/terms" style={{ textDecoration: 'underline' }}>terms</Link>.</p>
         </aside>

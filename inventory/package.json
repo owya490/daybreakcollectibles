@@ -1,6 +1,7 @@
 {
   "name": "daybreak-inventory",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "npm --prefix .. run dev",
     "build": "npm --prefix .. run build"

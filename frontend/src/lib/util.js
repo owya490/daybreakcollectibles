@@ -7,6 +7,11 @@ export const aud = (n, opts = {}) => {
   if (n === null || n === undefined || Number.isNaN(Number(n))) return '-';
   return (opts.round ? audFmt0 : audFmt).format(Number(n));
 };
+/** Items without a price are shown, but cannot be bought online. */
+export const onRequest = (l) => l.ask == null;
+export const priceOf = (l) => (onRequest(l) ? 'Price on request' : aud(l.ask));
+/** Sort by price, with "Price on request" always last. */
+export const byPrice = (direction) => (a, b) => (onRequest(a) || onRequest(b) ? onRequest(a) - onRequest(b) : direction * (a.ask - b.ask));
 export const money = (n, cur = 'AUD') => {
   if (n === null || n === undefined || Number.isNaN(Number(n))) return '-';
   return new Intl.NumberFormat('en-AU', { style: 'currency', currency: cur }).format(Number(n));
@@ -43,6 +48,9 @@ export const cls = (...a) => a.filter(Boolean).join(' ');
 export const slug = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/[\s_]+/g, '-');
 
 export const TYPE_LABEL = { slab: 'PSA Slab', single: 'Raw Single', sealed: 'Sealed', guard: 'Extended Art Guard' };
+/** Slabs from other graders must never be described as PSA. */
+export const gradeOf = (x) => `${x.grader || 'PSA'} ${x.grade}`;
+export const typeLabel = (x) => (x.type === 'slab' && x.grader && x.grader !== 'PSA' ? `${x.grader} Slab` : TYPE_LABEL[x.type]);
 export const TYPE_PATH = { slab: 'psa-slabs', single: 'singles', sealed: 'sealed', guard: 'extended-art-guards' };
 export const PATH_TYPE = Object.fromEntries(Object.entries(TYPE_PATH).map(([k, v]) => [v, k]));
 

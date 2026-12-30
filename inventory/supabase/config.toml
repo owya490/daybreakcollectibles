@@ -1,0 +1,12 @@
+project_id = "daybreak-inventory"
+
+# Shoppers are not signed in, so these functions do their own checks:
+# storefront and checkout expose no private data, and stripe-webhook verifies Stripe's signature.
+[functions.storefront]
+verify_jwt = false
+
+[functions.checkout]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false

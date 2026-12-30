@@ -19,7 +19,7 @@ export function ShopProvider({ children }) {
     const p = u && productById(s, u.productId);
     if (!u || !p) return { ...c, missing: true };
     const avail = availableQty(u, holder);
-    return { ...c, unit: u, product: p, price: u.ask, available: avail, problem: avail <= 0 ? 'Sold out' : avail < c.qty ? `Only ${avail} left` : u.published ? null : 'No longer listed' };
+    return { ...c, unit: u, product: p, price: u.ask, available: avail, problem: u.ask == null ? 'Price on request' : avail <= 0 ? 'Sold out' : avail < c.qty ? `Only ${avail} left` : u.published ? null : 'No longer listed' };
   }).filter((l) => !l.missing), [cart, s, holder]);
 
   const api = {
@@ -35,6 +35,7 @@ export function ShopProvider({ children }) {
     },
     setQty(unitId, qty) { setCart((c) => (qty <= 0 ? c.filter((x) => x.unitId !== unitId) : c.map((x) => (x.unitId === unitId ? { ...x, qty } : x)))); },
     remove(unitId) { setCart((c) => c.filter((x) => x.unitId !== unitId)); },
+    removeMany(unitIds) { setCart((c) => c.filter((x) => !unitIds.includes(x.unitId))); },
     clear() { setCart([]); },
     toggleWish(unitId) { setWish((w) => (w.includes(unitId) ? w.filter((x) => x !== unitId) : [...w, unitId])); },
     inCart: (unitId) => cart.some((c) => c.unitId === unitId),
