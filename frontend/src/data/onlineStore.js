@@ -86,6 +86,19 @@ export function toListing(row) {
   return { product, unit };
 }
 
+/** How many ways a guard can catch the light (.light-0 and up in store.css). */
+export const LIGHTS = 3;
+
+/** Take turns, newest first as the shop lists them, so guards side by side are lit differently. */
+export function shareLight(listings) {
+  const designs = new Map();
+  const guards = listings.filter((l) => l.product.type === 'guard').sort((a, b) => new Date(b.unit.createdAt) - new Date(a.unit.createdAt));
+  for (const { product, unit } of guards) {
+    if (!designs.has(product.id)) designs.set(product.id, designs.size % LIGHTS);
+    unit.light = designs.get(product.id);
+  }
+}
+
 /** Everything for sale. `fresh` skips the shared cache, for just after a shopper's own stock changes. */
 export async function fetchOnlineStore({ fresh = false } = {}) {
   if (!enabled) return null;
@@ -94,6 +107,7 @@ export async function fetchOnlineStore({ fresh = false } = {}) {
     const body = await request(`${fresh ? LIVE_LIST : CACHED_LIST}?page=${page}&unpriced=1`, fresh ? { cache: 'no-store' } : undefined);
     listings.push(...body.listings.map(toListing));
     if (!body.hasMore) {
+      shareLight(listings);
       return {
         isOpen: body.store.is_open,
         notice: body.store.notice,

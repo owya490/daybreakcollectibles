@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { useDB, listings, unitById, productById, availableQty } from '../data/db.js';
 import { ProductImage, Empty } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
-import ProductTile, { setSize } from './ProductTile.jsx';
+import ProductTile from './ProductTile.jsx';
+import { setSize } from './setLayout.js';
 import Rail from './Rail.jsx';
 import CardArt, { isScan } from './CardArt.jsx';
 import { useShop } from './shop.jsx';
@@ -132,7 +133,7 @@ export default function ProductPage() {
           {guards.length > 0 && (
             <details className="acc" open><summary>Pairs with</summary>
               <div className="pairs">
-                {guards.slice(0, 4).map((g) => <Link key={g.unitId} to={`/item/${g.unitId}`}><ProductImage product={g} compact /><div><b>{g.name}</b>{g.variant && <span>{g.variant} border</span>}<span>{priceOf(g)}</span></div></Link>)}
+                {guards.slice(0, 4).map((g) => <Link key={g.unitId} to={`/item/${g.unitId}`}><CardArt l={g} /><div><b>{g.name}</b>{g.variant && <span>{g.variant} border</span>}<span>{priceOf(g)}</span></div></Link>)}
               </div>
               {product.type === 'single' && <p className="tiny muted">Guards fit cards graded by PSA, in a standard holder.</p>}
             </details>

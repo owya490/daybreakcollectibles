@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import CardArt from './CardArt.jsx';
+import { setSize } from './setLayout.js';
 import { useShop } from './shop.jsx';
 import { useReveal } from '../lib/motion.js';
 import { aud, cls, LANG_SHORT, gradeOf, onRequest, typeLabel } from '../lib/util.js';
@@ -20,8 +21,6 @@ export function matches(l, q) {
   const hay = searchText(l);
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w) || hay.includes(w.replace(/^0+/, '')));
 }
-
-export const setSize = (l) => (l.pieces ?? []).reduce((sum, piece) => sum + piece.qty, 0);
 
 const detail = (l) => {
   if (setSize(l)) return ['Set', `${setSize(l)} pieces${l.grade ? `, ${gradeOf(l)}` : ''}`];

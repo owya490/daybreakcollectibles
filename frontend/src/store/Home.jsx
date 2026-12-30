@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDB, listings } from '../data/db.js';
+import { LIGHTS } from '../data/onlineStore.js';
 import { BRAND } from '../components/Logo.jsx';
 import Icon from '../components/Icon.jsx';
 import ProductTile from './ProductTile.jsx';
@@ -95,7 +96,7 @@ const GUARDS = [
   ['mega-charizard-x-ex--tidal-ember', 'Mega Charizard X ex', 'Mega Charizard X ex Special Illustration Rare, Phantasmal Flames, Tidal Ember Art Guard'],
   ['mew-ex-shiny--dawn-blossom', 'Mew ex', 'Mew EX, Shiny Collection (Japanese), Dawn Blossom Art Guard'],
   ['gengar-ir--royal-amethyst', 'Gengar', 'Gengar Illustration Rare, Royal Amethyst Art Guard'],
-].map(([file, name, label]) => ({ unitId: file, label, type: 'guard', name: `${name} art guard`, to: '/extended-art-guards', images: [{ url: `/guards/${file}.webp` }] }));
+].map(([file, name, label], i) => ({ unitId: file, label, light: i % LIGHTS, type: 'guard', name: `${name} art guard`, to: '/extended-art-guards', images: [{ url: `/guards/${file}.webp` }] }));
 
 const PRINCIPLES = [
   ['Verified first', 'PSA certificates are checked against PSA records wherever possible, and marked plainly when entered by hand.'],

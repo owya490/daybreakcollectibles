@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { toListing } from '../frontend/src/data/onlineStore.js';
+import { LIGHTS, shareLight, toListing } from '../frontend/src/data/onlineStore.js';
 import { guardId, guardsFor } from '../frontend/src/data/guards.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -46,4 +46,13 @@ test('every pairing and every guard on the home page names a guard that exists',
   const shown = [...read('../frontend/src/store/Home.jsx').matchAll(/'([^']+ Art Guard)'\]/g)];
   assert.equal(shown.length, 4);
   for (const [, label] of shown) assert.ok(labels.has(label), label);
+});
+
+test('guards side by side are lit differently, and the borders of one design alike', () => {
+  shareLight(guards);
+  const lights = new Map(guards.map((g) => [g.product.id, g.unit.light]));
+  const order = [...lights.values()];
+  assert.equal(new Set(order).size, LIGHTS);
+  assert.ok(order.every((light, i) => light !== order[i + 1]));
+  assert.ok(guards.every((g) => g.unit.light === lights.get(g.product.id)));
 });
