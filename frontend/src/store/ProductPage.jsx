@@ -131,9 +131,10 @@ export default function ProductPage() {
 
           {guards.length > 0 && (
             <details className="acc" open><summary>Pairs with</summary>
-              <div className="row" style={{ gap: 16 }}>
-                {guards.slice(0, 2).map((g) => <Link key={g.unitId} to={`/item/${g.unitId}`} className="row grow" style={{ gap: 12 }}><div style={{ width: 48 }}><ProductImage product={g} compact /></div><div className="small"><div className="serif" style={{ fontSize: 15 }}>{g.name.replace('Daybreak Guard: ', '')}</div><div>{priceOf(g)}</div></div></Link>)}
+              <div className="pairs">
+                {guards.slice(0, 4).map((g) => <Link key={g.unitId} to={`/item/${g.unitId}`}><ProductImage product={g} compact /><div><b>{g.name}</b>{g.variant && <span>{g.variant} border</span>}<span>{priceOf(g)}</span></div></Link>)}
               </div>
+              {product.type === 'single' && <p className="tiny muted">Guards fit cards graded by PSA, in a standard holder.</p>}
             </details>
           )}
 

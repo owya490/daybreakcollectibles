@@ -498,11 +498,11 @@
   },
   {
    "key": "pikachu-psyduck-cn",
-   "name": "Pikachu Illustration Rare, 151 (Simplified Chinese), Art Guard",
-   "card": "Pikachu Illustration Rare",
+   "name": "Pikachu & Psyduck Illustration Rare, 151 (Simplified Chinese), Art Guard",
+   "card": "Pikachu & Psyduck Illustration Rare",
    "set": "151 (Simplified Chinese)",
    "pokemon": "Pikachu",
-   "description": "Extended art guard for a PSA-slabbed Pikachu Illustration Rare, 151 (Simplified Chinese). Magnetic display frame that extends the card's artwork around the slab. Card and slab not included.",
+   "description": "Extended art guard for a PSA-slabbed Pikachu & Psyduck Illustration Rare, 151 (Simplified Chinese). Magnetic display frame that extends the card's artwork around the slab. Card and slab not included.",
    "flags": [],
    "variants": [
     {
@@ -511,7 +511,7 @@
      "cost": 18,
      "ask": 50,
      "image": "pikachu-psyduck-cn--daybreak-gold.webp",
-     "label": "Pikachu Illustration Rare, 151 (Simplified Chinese), Daybreak Gold Art Guard",
+     "label": "Pikachu & Psyduck Illustration Rare, 151 (Simplified Chinese), Daybreak Gold Art Guard",
      "flag": null,
      "originalUrl": "https://img.alicdn.com/imgextra/i1/2215917429716/O1CN01BjQzWb2LdzKBWkM6E_!!2215917429716.png",
      "sources": [
@@ -1551,11 +1551,11 @@
   },
   {
    "key": "poncho-pikachu-xy-b",
-   "name": "Poncho Pikachu, XY Japanese Promo, Art Guard",
-   "card": "Poncho Pikachu",
+   "name": "Charizard Poncho Pikachu, XY Japanese Promo, Art Guard",
+   "card": "Charizard Poncho Pikachu",
    "set": "XY Japanese Promo",
    "pokemon": "Poncho Pikachu",
-   "description": "Extended art guard for a PSA-slabbed Poncho Pikachu, XY Japanese Promo. Magnetic display frame that extends the card's artwork around the slab. Card and slab not included.",
+   "description": "Extended art guard for a PSA-slabbed Charizard Poncho Pikachu, XY Japanese Promo. Magnetic display frame that extends the card's artwork around the slab. Card and slab not included.",
    "flags": [],
    "variants": [
     {
@@ -1564,7 +1564,7 @@
      "cost": 18,
      "ask": 50,
      "image": "poncho-pikachu-xy-b--mystic-green.webp",
-     "label": "Poncho Pikachu, XY Japanese Promo, Mystic Green Art Guard",
+     "label": "Charizard Poncho Pikachu, XY Japanese Promo, Mystic Green Art Guard",
      "flag": null,
      "originalUrl": "https://img.alicdn.com/imgextra/i3/2215917429716/O1CN01ckT6PO2LdzKhpWWHS_!!2215917429716.png",
      "sources": [
@@ -1582,11 +1582,11 @@
   },
   {
    "key": "poncho-pikachu-xy",
-   "name": "Poncho Pikachu, XY Japanese Promo, Art Guard",
-   "card": "Poncho Pikachu",
+   "name": "Mega Charizard X Poncho Pikachu, XY Japanese Promo, Art Guard",
+   "card": "Mega Charizard X Poncho Pikachu",
    "set": "XY Japanese Promo",
    "pokemon": "Poncho Pikachu",
-   "description": "Extended art guard for a PSA-slabbed Poncho Pikachu, XY Japanese Promo. Magnetic display frame that extends the card's artwork around the slab. Card and slab not included.",
+   "description": "Extended art guard for a PSA-slabbed Mega Charizard X Poncho Pikachu, XY Japanese Promo. Magnetic display frame that extends the card's artwork around the slab. Card and slab not included.",
    "flags": [],
    "variants": [
     {
@@ -1595,7 +1595,7 @@
      "cost": 18,
      "ask": 50,
      "image": "poncho-pikachu-xy--daybreak-gold.webp",
-     "label": "Poncho Pikachu, XY Japanese Promo, Daybreak Gold Art Guard",
+     "label": "Mega Charizard X Poncho Pikachu, XY Japanese Promo, Daybreak Gold Art Guard",
      "flag": null,
      "originalUrl": "https://img.alicdn.com/imgextra/i1/2215917429716/O1CN01eGQMKjLLclI2vH2e_!!2215917429716.png",
      "sources": [
@@ -3683,11 +3683,11 @@
   },
   {
    "key": "mewtwo-vstar",
-   "name": "Mewtwo VSTAR, Pokémon GO, Art Guard",
+   "name": "Mewtwo VSTAR, Crown Zenith, Art Guard",
    "card": "Mewtwo VSTAR",
-   "set": "Pokémon GO",
+   "set": "Crown Zenith",
    "pokemon": "Mewtwo",
-   "description": "Extended art guard for a PSA-slabbed Mewtwo VSTAR, Pokémon GO. Magnetic display frame that extends the card's artwork around the slab. Card and slab not included.",
+   "description": "Extended art guard for a PSA-slabbed Mewtwo VSTAR, Crown Zenith. Magnetic display frame that extends the card's artwork around the slab. Card and slab not included.",
    "flags": [],
    "variants": [
     {
@@ -3696,7 +3696,7 @@
      "cost": 18,
      "ask": 50,
      "image": "mewtwo-vstar--mystic-violet.webp",
-     "label": "Mewtwo VSTAR, Pokémon GO, Mystic Violet Art Guard",
+     "label": "Mewtwo VSTAR, Crown Zenith, Mystic Violet Art Guard",
      "flag": null,
      "originalUrl": "https://img.alicdn.com/imgextra/i1/2215917429716/O1CN01LPxoS32LdzJgRa7Ae_!!2215917429716.png",
      "sources": [

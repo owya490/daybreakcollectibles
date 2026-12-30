@@ -89,13 +89,13 @@ function Hero({ banners }) {
   );
 }
 
-// Slabs shown in our guards, from public/guards.
+// Slabs shown in our guards, from public/guards, with each guard's name in the inventory.
 const GUARDS = [
-  ['cramorant-jp--sunlit-tide', 'Cramorant'],
-  ['mega-charizard-x-ex--tidal-ember', 'Mega Charizard X ex'],
-  ['mew-ex-shiny--dawn-blossom', 'Mew ex'],
-  ['gengar-ir--royal-amethyst', 'Gengar'],
-].map(([file, name]) => ({ unitId: file, type: 'guard', name: `${name} art guard`, to: '/extended-art-guards', images: [{ url: `/guards/${file}.webp` }] }));
+  ['cramorant-jp--sunlit-tide', 'Cramorant', 'Cramorant, Japanese Promo, Sunlit Tide Art Guard'],
+  ['mega-charizard-x-ex--tidal-ember', 'Mega Charizard X ex', 'Mega Charizard X ex Special Illustration Rare, Phantasmal Flames, Tidal Ember Art Guard'],
+  ['mew-ex-shiny--dawn-blossom', 'Mew ex', 'Mew EX, Shiny Collection (Japanese), Dawn Blossom Art Guard'],
+  ['gengar-ir--royal-amethyst', 'Gengar', 'Gengar Illustration Rare, Royal Amethyst Art Guard'],
+].map(([file, name, label]) => ({ unitId: file, label, type: 'guard', name: `${name} art guard`, to: '/extended-art-guards', images: [{ url: `/guards/${file}.webp` }] }));
 
 const PRINCIPLES = [
   ['Verified first', 'PSA certificates are checked against PSA records wherever possible, and marked plainly when entered by hand.'],
@@ -109,7 +109,7 @@ export default function Home() {
   const all = useMemo(() => listings(s), [s]);
   const avail = all.filter((l) => l.available > 0);
   const withImg = (xs) => xs.filter((l) => l.images?.length);
-  const newest = withImg([...avail].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+  const newest = withImg(avail.filter((l) => l.type !== 'guard').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
   const slabs = withImg(avail.filter((l) => l.type === 'slab')).sort(byPrice(-1));
   const singles = withImg(avail.filter((l) => l.type === 'single')).sort(byPrice(-1));
   // Whole sets are too wide for the shelf, and the vault above already shows its first few slabs.
@@ -118,6 +118,10 @@ export default function Home() {
   const shelfSlabs = pickShelf(fresh.length >= 4 ? fresh : loose);
   const shelfSingles = pickShelf(singles, shelfSlabs);
   const japanese = withImg(avail.filter((l) => l.language === 'Japanese'));
+  const guards = GUARDS.map((g) => {
+    const listed = avail.find((l) => l.label === g.label);
+    return listed ? { ...g, to: `/item/${listed.unitId}` } : g;
+  });
   const banners = s.settings.banners.filter((b) => b.active);
 
   return (
@@ -139,7 +143,7 @@ export default function Home() {
         <Head title="Graded and raw"><p>Certified slabs for the cabinet, and raw cards in every major print language.</p></Head>
         <Shelf className="slabs" title="PSA slabs" text="Sealed, graded and certified. Ready for the cabinet." to="/psa-slabs" action="Shop slabs" pieces={shelfSlabs} />
         <Shelf title="Singles" text="Raw cards, chosen for the artwork." to="/singles" action="Shop singles" pieces={shelfSingles} />
-        <Shelf className="slabs" title="Art guards" text="Carry the artwork past the label, right to the edge of the slab." note="Shown on a slab. Cards are not included." to="/extended-art-guards" action="Discover guards" pieces={GUARDS} />
+        <Shelf className="slabs" title="Art guards" text="Carry the artwork past the label, right to the edge of the slab." note="Shown on a slab. Cards are not included." to="/extended-art-guards" action="Discover guards" pieces={guards} />
       </Reveal>
 
       <Reveal className="block">

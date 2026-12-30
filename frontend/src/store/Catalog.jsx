@@ -60,7 +60,8 @@ export default function Catalog({ type, mode }) {
   const results = useMemo(() => {
     const xs = base.filter((l) => passAvail(l) && passPrice(l) && passFacets(l));
     const by = {
-      newest: (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+      // Cards come before accessories when both are listed together.
+      newest: (a, b) => (!type && (a.type === 'guard') - (b.type === 'guard')) || new Date(b.createdAt) - new Date(a.createdAt),
       'price-asc': byPrice(1),
       'price-desc': byPrice(-1),
       grade: (a, b) => (Number(b.grade) || 0) - (Number(a.grade) || 0),

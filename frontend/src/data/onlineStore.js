@@ -2,6 +2,7 @@
 // (see inventory/supabase/functions). Prices and stock shown here are for display only: the
 // database decides both again at checkout.
 import { itemPhotoUrl } from './itemPhotos.js';
+import { describeGuard, guardsFor } from './guards.js';
 
 const env = import.meta.env || {};
 const FUNCTIONS = env.VITE_ONLINE_STORE_URL || 'https://mnoofbxcmnzddnuyvrtr.supabase.co/functions/v1';
@@ -59,6 +60,8 @@ export function toListing(row) {
     variant: row.variant === 'Normal' ? '' : row.variant,
     language: languages[/\((JP|CN|TW|KR)\)/.exec(row.name)?.[1]] || '',
     images: (row.photos ?? []).map((path) => ({ url: itemPhotoUrl(path) })),
+    compatibleGuardIds: guardsFor(row),
+    ...(type === 'guard' && describeGuard(row)),
   };
   const unit = {
     id: row.id,
@@ -66,8 +69,10 @@ export function toListing(row) {
     online: true,
     sku: row.sku,
     pieces,
-    // Sealed products and whole sets are photographed on white; cards and slabs are cropped to their edge.
-    photo: product.images.length && (type === 'sealed' || (pieces.length && ownPhotos) ? 'on-white' : 'cropped'),
+    // Borders of a guard share a product, so each keeps its own name, border and photo.
+    ...(type === 'guard' && { label: row.name, variant: row.variant, colour: row.variant, images: product.images }),
+    // Sealed products, guards and whole sets are photographed on white; cards and slabs are cropped to their edge.
+    photo: product.images.length && (type === 'sealed' || type === 'guard' || (pieces.length && ownPhotos) ? 'on-white' : 'cropped'),
     ask: row.unit_amount == null ? null : row.unit_amount / 100, // null: price on request, not for sale online
     qty: row.available,
     status: 'available',
@@ -75,7 +80,7 @@ export function toListing(row) {
     grader: row.grader,
     grade: row.grade,
     cert: row.cert,
-    condition: type === 'slab' || type === 'sealed' ? '' : row.condition,
+    condition: type !== 'single' ? '' : row.condition,
     createdAt: row.created_at,
   };
   return { product, unit };
