@@ -188,7 +188,7 @@ export const SEED_SETTINGS = {
     { code: 'SHOW20', type: 'fixed', value: 20, active: true, minSpend: 150 },
   ],
   integrations: {
-    ptcgApiKey: '', psaToken: '', psaProxyUrl: '', scrydexProxyUrl: '', stripePublishableKey: '', checkoutApiUrl: '', recognitionProvider: 'none', recognitionUrl: '', recognitionKey: '',
+    ptcgApiKey: '', psaToken: '', psaProxyUrl: '', scrydexProxyUrl: '', squareApiUrl: '', stripePublishableKey: '', checkoutApiUrl: '', recognitionProvider: 'none', recognitionUrl: '', recognitionKey: '',
   },
   labelTemplate: 'tags-2x4',
   adminPassHash: null,

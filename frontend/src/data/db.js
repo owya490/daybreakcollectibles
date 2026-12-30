@@ -11,7 +11,7 @@
 import { useSyncExternalStore, useMemo } from 'react';
 import { uid, r2, sum, startOfDay } from '../lib/util.js';
 import { SEED_LOCATIONS, SEED_PRODUCTS, SEED_UNITS, SEED_CUSTOMERS, SEED_SETTINGS, seedTransactions } from './seed.js';
-import { supabase, TABLES, rowId, fetchAll, rpc } from './remote.js';
+import { supabase, TABLES, rowId, fetchAll, rpc, fetchSquareInventory, pushSquareUnits, createSquareCheckout, recordSquareOrder } from './remote.js';
 
 const KEY = 'daybreak-db-v1';
 const MY_ORDERS_KEY = 'daybreak-my-orders';
@@ -140,6 +140,15 @@ function push(prev, next) {
     for (let i = 0; i < d.upserts.length; i += 500) jobs.push(() => supabase.from(table).upsert(d.upserts.slice(i, i + 500)));
     for (let i = 0; i < d.deletes.length; i += 200) jobs.push(() => supabase.from(table).delete().in('id', d.deletes.slice(i, i + 200)));
   }
+  if (prev.units !== next.units) {
+    const d = diff((prev.units || []).filter((x) => !x?.demo), (next.units || []).filter((x) => !x?.demo));
+    if (d?.upserts?.length) {
+      jobs.push(async () => {
+        try { await pushSquareUnits(d.upserts.map((u) => u.data), { baseUrl: next.settings?.integrations?.squareApiUrl }); return { error: null }; }
+        catch (error) { return { error }; }
+      });
+    }
+  }
   if (prev.settings !== next.settings) jobs.push(() => supabase.from('settings').upsert({ id: 'main', data: next.settings, updated_at: new Date().toISOString() }));
   if (!jobs.length) return;
   pending++;
@@ -160,12 +169,16 @@ let channel = null;
 /** Load every table for a signed-in admin and start live updates. */
 export async function loadAdmin() {
   remoteStatus = 'loading'; notify();
-  const entries = await Promise.all(Object.entries(TABLES).map(async ([coll, table]) => [coll, await fetchAll(table)]));
-  const { data: setRow, error } = await supabase.from('settings').select('data').eq('id', 'main').maybeSingle();
+  const [entries, squareUnits, setRes] = await Promise.all([
+    Promise.all(Object.entries(TABLES).map(async ([coll, table]) => [coll, await fetchAll(table)])),
+    fetchSquareInventory({ admin: true }).catch(() => null),
+    supabase.from('settings').select('data').eq('id', 'main').maybeSingle(),
+  ]);
+  const { data: setRow, error } = setRes;
   if (error) throw error;
   const { data: userData } = await supabase.auth.getUser();
   adminEmail = userData?.user?.email || null;
-  const remoteData = Object.fromEntries(entries);
+  const remoteData = { ...Object.fromEntries(entries), units: squareUnits || [] };
   const useDemo = remoteData.products.length === 0 && remoteData.units.length === 0;
   const demo = useDemo ? freshState() : null;
   const remoteLocIds = new Set(remoteData.locations.map(rowId));
@@ -222,13 +235,16 @@ function subscribeLive() {
 export async function refreshStore() {
   if (!REMOTE || mode === 'admin') return;
   try {
-    let holder = null; try { holder = JSON.parse(localStorage.getItem('daybreak-holder') || 'null'); } catch { /* */ }
-    const snap = await rpc('store_snapshot', { p_holder: holder });
+    const [snap, squareUnits] = await Promise.all([
+      rpc('store_snapshot', { p_holder: null }),
+      fetchSquareInventory({ admin: false }).catch(() => null),
+    ]);
     if (mode === 'admin') return;
-    const hasRemoteStock = (snap.products?.length || 0) > 0 || (snap.units?.length || 0) > 0;
+    const units = squareUnits || [];
+    const hasRemoteStock = (snap.products?.length || 0) > 0 || units.length > 0;
     if (hasRemoteStock) {
       usingDemoFallback = false;
-      state = { ...state, products: snap.products || [], units: snap.units || [], settings: mergeSettings(snap.settings) };
+      state = { ...state, products: snap.products || [], units, settings: mergeSettings(snap.settings) };
     } else if (!usingDemoFallback) {
       usingDemoFallback = true;
       const merged = mergeSettings(snap.settings);
@@ -605,6 +621,11 @@ export function recordTransaction(p) {
   const realKind = kind === 'sale' && incoming.length && outLines.length ? 'trade' : kind;
   const tx = { id: txId, kind: realKind, channel, at: t, customerId, lines: outLines, incoming: incomingRecs, payments: payments.filter((x) => Math.abs(x.amount) > 0.001).map((x) => ({ method: x.method, amount: r2(x.amount) })), creditIssued: r2(creditIssued), notes, idempotencyKey, orderId };
   commit({ ...s, units, products, locations, ledger, transactions: [tx, ...s.transactions] }, { action: `tx.${realKind}`, entity: 'transaction', entityId: txId, detail: `${channel} merch ${merch} trade-in ${tradeIn}` });
+  if (REMOTE && mode === 'admin' && outLines.length) {
+    recordSquareOrder({ lines: outLines, payments: tx.payments, notes, idempotencyKey }, { baseUrl: s.settings?.integrations?.squareApiUrl }).catch((e) => {
+      console.warn('Daybreak: Square order sync failed', e);
+    });
+  }
   return tx;
 }
 
@@ -835,27 +856,27 @@ export function quickSell(unitId, method = 'cash') {
 // ---------------------------------------------------------------------------
 const live = () => REMOTE && mode !== 'admin' && !usingDemoFallback;
 
-/** Hold stock for a shopper. Returns { ok, until } or { ok: false, errors } (a Promise on the live shop). */
+/** Hold stock locally in preview mode; on the live shop Square validates stock at payment. */
 export function reserve(items, holder, minutes) {
   if (!live()) return reserveLocal(items, holder, minutes);
-  return rpc('reserve_units', { p_holder: holder, p_items: items, p_minutes: minutes ?? null })
-    .then((r) => { refreshStore(); return r; })
-    .catch((e) => ({ ok: false, errors: [{ message: e.message }] }));
+  return Promise.resolve({ ok: true, until: null });
 }
 export function release(holder) {
   if (!live()) return releaseLocal(holder);
-  rpc('release_units', { p_holder: holder }).then(refreshStore).catch(() => {});
 }
-/** Place an online order. On the live shop prices and totals are recalculated by the server. */
+/** Place an online order via Square Checkout on the live shop. */
 export function createOrder(args) {
   if (!live()) return createOrderLocal(args);
-  const body = { items: args.items.map((i) => ({ unitId: i.unitId, qty: i.qty })), customer: args.customer, shippingMethod: args.shippingMethod,
-    discountCode: args.discountCode, payment: { provider: args.payment?.provider === 'stripe' ? 'stripe' : 'bank_transfer' } };
-  return rpc('place_order', { p_holder: args.holder, p_order: body }).then((order) => {
-    state = { ...state, orders: [order, ...state.orders.filter((o) => o.id !== order.id)] };
-    persist(); notify(); refreshStore();
-    return order;
-  });
+  return createSquareCheckout({
+    email: args.customer?.email,
+    customer: args.customer,
+    items: args.items,
+    shippingMethod: args.shippingMethod,
+    shipping: args.shipping,
+    discount: args.discount,
+    creditApplied: args.creditApplied,
+    redirectUrl: `${window.location.origin}/catalog`,
+  }, { baseUrl: state.settings?.integrations?.squareApiUrl });
 }
 export function addNewsletter(email) {
   if (!live()) return addNewsletterLocal(email);
