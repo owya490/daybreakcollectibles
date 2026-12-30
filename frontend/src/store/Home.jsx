@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { useDB, listings } from '../data/db.js';
 import { BRAND } from '../components/Logo.jsx';
 import Icon from '../components/Icon.jsx';
-import CardArt from './CardArt.jsx';
 import ProductTile from './ProductTile.jsx';
-import Vault from './Vault.jsx';
+import Shelf, { pickShelf } from './Shelf.jsx';
+import Vault, { VAULT_SIZE } from './Vault.jsx';
 import Rail from './Rail.jsx';
 import Intro, { introPending } from './Intro.jsx';
 import { byPrice, cls } from '../lib/util.js';
@@ -89,6 +89,14 @@ function Hero({ banners }) {
   );
 }
 
+// Slabs shown in our guards, from public/guards.
+const GUARDS = [
+  ['cramorant-jp--sunlit-tide', 'Cramorant'],
+  ['mega-charizard-x-ex--tidal-ember', 'Mega Charizard X ex'],
+  ['mew-ex-shiny--dawn-blossom', 'Mew ex'],
+  ['gengar-ir--royal-amethyst', 'Gengar'],
+].map(([file, name]) => ({ unitId: file, type: 'guard', name: `${name} art guard`, to: '/extended-art-guards', images: [{ url: `/guards/${file}.webp` }] }));
+
 const PRINCIPLES = [
   ['Verified first', 'PSA certificates are checked against PSA records wherever possible, and marked plainly when entered by hand.'],
   ['One of one', 'Each slab and single is tracked as its own copy. The card you see is the card you receive.'],
@@ -103,7 +111,12 @@ export default function Home() {
   const withImg = (xs) => xs.filter((l) => l.images?.length);
   const newest = withImg([...avail].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
   const slabs = withImg(avail.filter((l) => l.type === 'slab')).sort(byPrice(-1));
-  const single = withImg(avail.filter((l) => l.type === 'single')).sort(byPrice(-1))[0];
+  const singles = withImg(avail.filter((l) => l.type === 'single')).sort(byPrice(-1));
+  // Whole sets are too wide for the shelf, and the vault above already shows its first few slabs.
+  const loose = slabs.filter((l) => !l.pieces?.length);
+  const fresh = loose.filter((l) => !slabs.slice(0, VAULT_SIZE).includes(l));
+  const shelfSlabs = pickShelf(fresh.length >= 4 ? fresh : loose);
+  const shelfSingles = pickShelf(singles, shelfSlabs);
   const japanese = withImg(avail.filter((l) => l.language === 'Japanese'));
   const banners = s.settings.banners.filter((b) => b.active);
 
@@ -124,16 +137,9 @@ export default function Home() {
 
       <Reveal className="block">
         <Head title="Graded and raw"><p>Certified slabs for the cabinet, and raw cards in every major print language.</p></Head>
-        <div className="pair">
-          <Link to="/psa-slabs">
-            {slabs[0] && <CardArt l={slabs[0]} />}
-            <h3>PSA slabs</h3><span className="more">Shop slabs<Icon name="right" size={14} stroke={1.3} /></span>
-          </Link>
-          <Link to="/singles">
-            {single && <CardArt l={single} />}
-            <h3>Singles</h3><span className="more">Shop singles<Icon name="right" size={14} stroke={1.3} /></span>
-          </Link>
-        </div>
+        <Shelf className="slabs" title="PSA slabs" text="Sealed, graded and certified. Ready for the cabinet." to="/psa-slabs" action="Shop slabs" pieces={shelfSlabs} />
+        <Shelf title="Singles" text="Raw cards, chosen for the artwork." to="/singles" action="Shop singles" pieces={shelfSingles} />
+        <Shelf className="slabs" title="Art guards" text="Carry the artwork past the label, right to the edge of the slab." note="Shown on a slab. Cards are not included." to="/extended-art-guards" action="Discover guards" pieces={GUARDS} />
       </Reveal>
 
       <Reveal className="block">

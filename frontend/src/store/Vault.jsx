@@ -5,6 +5,8 @@ import ProductTile from './ProductTile.jsx';
 import { byPrice, cls } from '../lib/util.js';
 import { useReveal } from '../lib/motion.js';
 
+export const VAULT_SIZE = 8;
+
 /** The graded cards, laid out as an auction catalogue: sale header, tabs, tool bar, then lots. */
 export default function Vault({ slabs }) {
   const ref = useReveal();
@@ -15,7 +17,7 @@ export default function Vault({ slabs }) {
     return [['All', slabs], ...grades.map((g) => [`PSA ${g}`, slabs.filter((l) => String(l.grade) === g)])];
   }, [slabs]);
   const lots = (tabs.find(([t]) => t === tab) || tabs[0])[1];
-  const shown = [...lots].sort(byPrice(up ? 1 : -1)).slice(0, 8);
+  const shown = [...lots].sort(byPrice(up ? 1 : -1)).slice(0, VAULT_SIZE);
   return (
     <section className="vault" ref={ref}>
       <header className="vault-head">
